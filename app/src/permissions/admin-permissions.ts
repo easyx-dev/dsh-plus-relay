@@ -336,6 +336,22 @@ export const ADMIN_PERMISSIONS = {
 		"AI 厂商管理",
 		"允许新增、编辑、删除 AI 厂商配置（ai_providers）",
 	),
+	// 隧道设备
+	TUNNEL_VIEW: definePermission(
+		"tunnel:view",
+		"查看隧道设备",
+		"允许查看已授权的隧道设备列表与在线状态",
+	),
+	TUNNEL_ENROLL: definePermission(
+		"tunnel:enroll",
+		"签发设备注册码",
+		"允许生成一次性设备注册码，用于在目标机上接入新设备",
+	),
+	TUNNEL_MANAGE: definePermission(
+		"tunnel:manage",
+		"管理隧道设备",
+		"允许停用、吊销设备，以及立即断开在线隧道",
+	),
 	// 示例 / 测试
 	DEMO_VIEW: definePermission(
 		"demo:view",

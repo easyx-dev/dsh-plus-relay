@@ -52,6 +52,7 @@ import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_adm
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsContentRouteImport } from './routes/admin/_admin/translations/content'
 import { Route as AdminAdminTranslationsUiRouteImport } from './routes/admin/_admin/translations/ui'
+import { Route as AdminAdminTunnelIndexRouteImport } from './routes/admin/_admin/tunnel/index'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './routes/admin/_admin/file-explorer/download.$'
 import { Route as AdminAdminLogsDownloadIdRouteImport } from './routes/admin/_admin/logs/download.$id'
 import { Route as AdminAdminTrackAnalyticsIndexRouteImport } from './routes/admin/_admin/track/analytics/index'
@@ -286,6 +287,11 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const AdminAdminTunnelIndexRoute = AdminAdminTunnelIndexRouteImport.update({
+  id: '/tunnel/',
+  path: '/tunnel/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
 const AdminAdminFileExplorerDownloadSplatRoute =
   AdminAdminFileExplorerDownloadSplatRouteImport.update({
     id: '/file-explorer/download/$',
@@ -372,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
@@ -422,6 +429,7 @@ export interface FileRoutesByTo {
   '/admin/messages': typeof AdminAdminMessagesIndexRoute
   '/admin/news': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/tunnel': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/track/analytics': typeof AdminAdminTrackAnalyticsIndexRoute
@@ -475,6 +483,7 @@ export interface FileRoutesById {
   '/admin/_admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/_admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/_admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/_admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/_admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/_admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
@@ -528,6 +537,7 @@ export interface FileRouteTypes {
     | '/admin/messages/'
     | '/admin/news/'
     | '/admin/operation-logs/'
+    | '/admin/tunnel/'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
     | '/admin/track/analytics/'
@@ -578,6 +588,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/news'
     | '/admin/operation-logs'
+    | '/admin/tunnel'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
     | '/admin/track/analytics'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
     | '/admin/_admin/messages/'
     | '/admin/_admin/news/'
     | '/admin/_admin/operation-logs/'
+    | '/admin/_admin/tunnel/'
     | '/admin/_admin/file-explorer/download/$'
     | '/admin/_admin/logs/download/$id'
     | '/admin/_admin/track/analytics/'
@@ -959,6 +971,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/admin/_admin/tunnel/': {
+      id: '/admin/_admin/tunnel/'
+      path: '/tunnel'
+      fullPath: '/admin/tunnel/'
+      preLoaderRoute: typeof AdminAdminTunnelIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
     '/admin/_admin/file-explorer/download/$': {
       id: '/admin/_admin/file-explorer/download/$'
       path: '/file-explorer/download/$'
@@ -1037,6 +1056,7 @@ interface AdminAdminRouteChildren {
   AdminAdminMessagesIndexRoute: typeof AdminAdminMessagesIndexRoute
   AdminAdminNewsIndexRoute: typeof AdminAdminNewsIndexRoute
   AdminAdminOperationLogsIndexRoute: typeof AdminAdminOperationLogsIndexRoute
+  AdminAdminTunnelIndexRoute: typeof AdminAdminTunnelIndexRoute
   AdminAdminFileExplorerDownloadSplatRoute: typeof AdminAdminFileExplorerDownloadSplatRoute
   AdminAdminLogsDownloadIdRoute: typeof AdminAdminLogsDownloadIdRoute
   AdminAdminTrackAnalyticsIndexRoute: typeof AdminAdminTrackAnalyticsIndexRoute
@@ -1072,6 +1092,7 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminMessagesIndexRoute: AdminAdminMessagesIndexRoute,
   AdminAdminNewsIndexRoute: AdminAdminNewsIndexRoute,
   AdminAdminOperationLogsIndexRoute: AdminAdminOperationLogsIndexRoute,
+  AdminAdminTunnelIndexRoute: AdminAdminTunnelIndexRoute,
   AdminAdminFileExplorerDownloadSplatRoute:
     AdminAdminFileExplorerDownloadSplatRoute,
   AdminAdminLogsDownloadIdRoute: AdminAdminLogsDownloadIdRoute,

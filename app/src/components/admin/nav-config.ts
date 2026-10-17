@@ -9,6 +9,7 @@ import {
 	BarChartOutlined,
 	BookOutlined,
 	CloudUploadOutlined,
+	ClusterOutlined,
 	DashboardOutlined,
 	ExclamationCircleOutlined,
 	ExperimentOutlined,
@@ -87,6 +88,11 @@ export const NAV_GROUPS: NavGroup[] = [
 		label: "系统管理",
 		items: [
 			{ key: "/admin/config", label: "系统配置", icon: SettingOutlined },
+			{
+				key: "/admin/tunnel",
+				label: "隧道设备",
+				icon: ClusterOutlined,
+			},
 			{
 				key: "/admin/ai-providers",
 				label: "AI 厂商管理",
