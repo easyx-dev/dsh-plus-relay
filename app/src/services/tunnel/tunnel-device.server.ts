@@ -11,14 +11,14 @@
  * 字典攻击面，而隧道握手在每次连接时都要校验，需要廉价且恒定时间的比较。
  */
 
-import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import {
-	tunnelDevice,
-	tunnelEnrollCode,
 	type NewTunnelDevice,
 	type TunnelDevice,
+	tunnelDevice,
+	tunnelEnrollCode,
 } from "#/db/schema";
 import { logger } from "#/shared-services/logger";
 
@@ -68,9 +68,12 @@ export function assertBareAuthority(value: string): string {
 	try {
 		url = new URL(`http://${trimmed}`);
 	} catch {
-		throw new Error(`publicHost ${JSON.stringify(value)} 不是合法的 host[:port]`);
+		throw new Error(
+			`publicHost ${JSON.stringify(value)} 不是合法的 host[:port]`,
+		);
 	}
-	const canonical = url.port === "" ? url.hostname : `${url.hostname}:${url.port}`;
+	const canonical =
+		url.port === "" ? url.hostname : `${url.hostname}:${url.port}`;
 	if (canonical !== trimmed) {
 		throw new Error(
 			`publicHost ${JSON.stringify(value)} 必须是不含路径/用户信息的裸 authority（应为 ${JSON.stringify(canonical)}）`,
@@ -121,7 +124,10 @@ export async function issueEnrollCode(input: {
 		.returning({ id: tunnelEnrollCode.id });
 
 	if (row === undefined) throw new Error("注册码创建失败");
-	logger.info({ expectedName: name, publicHost, expiresAt }, "生成隧道设备注册码");
+	logger.info(
+		{ expectedName: name, publicHost, expiresAt },
+		"生成隧道设备注册码",
+	);
 	return { code, expiresAt, id: row.id };
 }
 
@@ -157,7 +163,10 @@ export async function enrollDevice(input: {
 		.limit(1);
 
 	if (record === undefined) {
-		logger.warn({ fingerprint: fingerprint(input.code) }, "设备注册失败：注册码不存在");
+		logger.warn(
+			{ fingerprint: fingerprint(input.code) },
+			"设备注册失败：注册码不存在",
+		);
 		return undefined;
 	}
 	if (record.usedAt !== null) {
@@ -244,7 +253,8 @@ export async function verifyDeviceKey(
 		.limit(1);
 
 	// 双保险：即使查询命中，也做一次恒定时间比较。
-	if (device === undefined || !hashEquals(device.keyHash, hash)) return undefined;
+	if (device === undefined || !hashEquals(device.keyHash, hash))
+		return undefined;
 	if (device.status !== "active") {
 		logger.warn(
 			{ deviceId: device.id, status: device.status },
@@ -319,7 +329,9 @@ export async function markDeviceSeen(
  */
 export async function isRegisteredHost(publicHost: string): Promise<boolean> {
 	const bare = publicHost.trim().toLowerCase();
-	const withoutPort = bare.includes(":") ? bare.slice(0, bare.indexOf(":")) : bare;
+	const withoutPort = bare.includes(":")
+		? bare.slice(0, bare.indexOf(":"))
+		: bare;
 	if (withoutPort === "") return false;
 
 	const [row] = await db
@@ -338,7 +350,12 @@ export async function isRegisteredHost(publicHost: string): Promise<boolean> {
 
 /** 列出仍有效的注册码（未使用且未过期）。 */
 export async function listPendingEnrollCodes(): Promise<
-	Array<{ id: string; expectedName: string; publicHost: string; expiresAt: Date }>
+	Array<{
+		id: string;
+		expectedName: string;
+		publicHost: string;
+		expiresAt: Date;
+	}>
 > {
 	const rows = await db
 		.select({
@@ -352,7 +369,9 @@ export async function listPendingEnrollCodes(): Promise<
 		.orderBy(desc(tunnelEnrollCode.createdAt))
 		.limit(50);
 	return rows
-		.filter((row) => row.usedAt === null && row.expiresAt.getTime() > Date.now())
+		.filter(
+			(row) => row.usedAt === null && row.expiresAt.getTime() > Date.now(),
+		)
 		.map(({ id, expectedName, publicHost, expiresAt }) => ({
 			id,
 			expectedName,

@@ -18,7 +18,10 @@ import { resolveAdminAuthContext } from "#/middleware/admin-auth.server";
 import { logger } from "#/shared-services/logger";
 
 /** 从 Cookie 头里解析出指定名字的值。 */
-function readCookie(cookieHeader: string | null, name: string): string | undefined {
+function readCookie(
+	cookieHeader: string | null,
+	name: string,
+): string | undefined {
 	if (cookieHeader === null) return undefined;
 	for (const part of cookieHeader.split(";")) {
 		const eq = part.indexOf("=");

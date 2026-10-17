@@ -16,9 +16,9 @@
  * 3. **无隧道时返回 503**，不要挂起 —— 挂起会表现成「一直加载」，掩盖真实原因
  */
 
+import type { WireHeaders } from "./protocol.js";
 import { decodeDataFrame, isBinaryData } from "./protocol.js";
 import type { TunnelSession, UpgradeOutcome } from "./session.js";
-import type { WireHeaders } from "./protocol.js";
 
 /** 逐跳头：不应在转发时携带。 */
 const HOP_BY_HOP = new Set([
@@ -148,8 +148,8 @@ export async function proxyUpgrade(
 	const url = new URL(request.url);
 	const headers = toWireHeaders(request.headers);
 	// 升级必须保留这两个头及其它握手头（Sec-WebSocket-*）。
-	headers["connection"] = "Upgrade";
-	headers["upgrade"] = "websocket";
+	headers.connection = "Upgrade";
+	headers.upgrade = "websocket";
 
 	return session.upgrade({
 		path: `${url.pathname}${url.search}`,
@@ -181,7 +181,9 @@ export function toBodyInit(bytes: Uint8Array): ArrayBuffer {
  * @param bytes - 二进制帧负载。
  * @returns 帧的流 id 与类型，或 undefined。
  */
-export function peekFrame(bytes: Uint8Array): { id: number; kind: string } | undefined {
+export function peekFrame(
+	bytes: Uint8Array,
+): { id: number; kind: string } | undefined {
 	const frame = decodeDataFrame(bytes);
 	if (frame === undefined) return undefined;
 	return { id: frame.id, kind: frame.kind };

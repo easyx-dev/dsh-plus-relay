@@ -10,15 +10,15 @@
  */
 
 import { DisconnectOutlined, PoweroffOutlined } from "@ant-design/icons";
-import { Typography } from "antd";
 import {
 	actionsWidth,
 	COLUMN_WIDTH,
 	StatusTag,
-	TableOperate,
 	type StatusTagOption,
+	TableOperate,
 	type TableOperateMoreItem,
 } from "@fsdx/ui-spa/table";
+import { Typography } from "antd";
 import type { TunnelDeviceRow } from "#/services/tunnel/tunnel-admin.server";
 import type { SortProps } from "#/utils/use-list-query";
 
@@ -65,7 +65,9 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 				icon: <DisconnectOutlined />,
 				// 断开只在在线时有意义；离线时置灰并说明原因，而不是隐藏。
 				disabled: !permissions.manage || !record.online,
-				disabledReason: permissions.manage ? "该设备当前没有在线隧道" : NO_MANAGE_PERMISSION,
+				disabledReason: permissions.manage
+					? "该设备当前没有在线隧道"
+					: NO_MANAGE_PERMISSION,
 				onClick: () => {
 					void options.onDisconnect(record);
 				},
@@ -75,7 +77,9 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 				label: record.status === "active" ? "停用" : "启用",
 				icon: <PoweroffOutlined />,
 				disabled: !permissions.manage || revoked,
-				disabledReason: permissions.manage ? "已吊销的设备不可再启用" : NO_MANAGE_PERMISSION,
+				disabledReason: permissions.manage
+					? "已吊销的设备不可再启用"
+					: NO_MANAGE_PERMISSION,
 				onClick: () => {
 					void options.onToggleStatus(record);
 				},
@@ -105,7 +109,9 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 			key: "status",
 			width: COLUMN_WIDTH.tag,
 			...options.sortProps("status"),
-			render: (value: string) => <StatusTag value={value} options={STATUS_OPTIONS} />,
+			render: (value: string) => (
+				<StatusTag value={value} options={STATUS_OPTIONS} />
+			),
 		},
 		{
 			title: "隧道",
@@ -155,7 +161,9 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 					<TableOperate.Delete
 						recordName={`设备「${record.name}」`}
 						disabled={!permissions.manage || record.status === "revoked"}
-						disabledReason={permissions.manage ? "该设备已吊销" : NO_MANAGE_PERMISSION}
+						disabledReason={
+							permissions.manage ? "该设备已吊销" : NO_MANAGE_PERMISSION
+						}
 						onConfirm={() => options.onRevoke(record)}
 					/>
 				</TableOperate>

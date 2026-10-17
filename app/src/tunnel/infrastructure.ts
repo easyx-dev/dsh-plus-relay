@@ -13,7 +13,10 @@
  */
 
 /** 永不按 Host/认证分流的路径。 */
-export const INFRASTRUCTURE_PATHS: ReadonlySet<string> = new Set(["/health", "/metrics"]);
+export const INFRASTRUCTURE_PATHS: ReadonlySet<string> = new Set([
+	"/health",
+	"/metrics",
+]);
 
 /**
  * 判断是否为基础设施路径。
@@ -49,5 +52,7 @@ export function isWebSocketUpgrade(request: Request): boolean {
 		.some((token) => token.trim().toLowerCase() === "upgrade");
 	if (!hasUpgradeToken) return false;
 	// `Upgrade` 也应存在；只认 websocket（本 relay 只服务这一类）。
-	return (request.headers.get("upgrade") ?? "").trim().toLowerCase() === "websocket";
+	return (
+		(request.headers.get("upgrade") ?? "").trim().toLowerCase() === "websocket"
+	);
 }

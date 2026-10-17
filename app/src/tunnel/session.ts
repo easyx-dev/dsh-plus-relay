@@ -14,24 +14,24 @@
  */
 
 import {
+	type ControlFrame,
+	type DataKind,
 	decodeDataFrame,
 	decodeDataFrameJson,
 	encodeDataFrame,
 	encodeDataFrameJson,
-	isBinaryData,
-	parseControlFrame,
-	PROTOCOL_VERSION,
-	type ControlFrame,
-	type DataKind,
 	type Framing,
+	isBinaryData,
+	PROTOCOL_VERSION,
+	parseControlFrame,
 	type StreamId,
 	type WireHeaders,
 } from "./protocol.js";
-import {
-	type HttpStreamRecord,
-	type HttpResponse,
-	type StreamRecord,
-	type WebSocketPeer,
+import type {
+	HttpResponse,
+	HttpStreamRecord,
+	StreamRecord,
+	WebSocketPeer,
 } from "./types.js";
 
 /** 单条 HTTP 流的完成超时（毫秒）。 */
@@ -68,8 +68,16 @@ export interface UpgradeOptions {
 
 /** 升级协商结果。 */
 export type UpgradeOutcome =
-	| { readonly kind: "upgraded"; readonly streamId: StreamId; readonly protocol: string | undefined }
-	| { readonly kind: "refused"; readonly status: number; readonly headers: WireHeaders }
+	| {
+			readonly kind: "upgraded";
+			readonly streamId: StreamId;
+			readonly protocol: string | undefined;
+	  }
+	| {
+			readonly kind: "refused";
+			readonly status: number;
+			readonly headers: WireHeaders;
+	  }
 	| { readonly kind: "error"; readonly message: string };
 
 /** 浏览器侧套接字句柄（由代理层提供）。 */
@@ -88,7 +96,10 @@ export interface SocketHandlers {
 export class TunnelSession {
 	private readonly streams = new Map<StreamId, StreamRecord>();
 	/** 升级协商的等待者，按流 id 索引。 */
-	private readonly upgradeWaiters = new Map<StreamId, (outcome: UpgradeOutcome) => void>();
+	private readonly upgradeWaiters = new Map<
+		StreamId,
+		(outcome: UpgradeOutcome) => void
+	>();
 	private nextId = 1;
 	private closed = false;
 	private framing: Framing | undefined;
@@ -196,14 +207,25 @@ export class TunnelSession {
 			case "hello": {
 				if (frame.v !== PROTOCOL_VERSION) {
 					this.report(`协议版本不匹配：插件 v${String(frame.v)}`);
-					this.sendText(JSON.stringify({ t: "denied", reason: "protocol version mismatch" }));
+					this.sendText(
+						JSON.stringify({
+							t: "denied",
+							reason: "protocol version mismatch",
+						}),
+					);
 					this.dispose("protocol version mismatch");
 					return;
 				}
 				const chosen = pickFraming(frame.framing);
 				this.framing = chosen;
 				this.markReady?.(chosen);
-				this.sendText(JSON.stringify({ t: "welcome", v: PROTOCOL_VERSION, framing: chosen }));
+				this.sendText(
+					JSON.stringify({
+						t: "welcome",
+						v: PROTOCOL_VERSION,
+						framing: chosen,
+					}),
+				);
 				return;
 			}
 			case "welcome": {
@@ -289,7 +311,8 @@ export class TunnelSession {
 			if (kind !== "socket") return;
 			// 浏览器套接字可能尚未绑定（协商刚完成、升级路由还没接管），
 			// 先缓冲，绑定后立即冲刷，否则这几帧会被丢掉。
-			if (stream.write === undefined) stream.pending.push(new Uint8Array(payload));
+			if (stream.write === undefined)
+				stream.pending.push(new Uint8Array(payload));
 			else stream.write(payload);
 			return;
 		}
@@ -405,7 +428,12 @@ export class TunnelSession {
 			pending: [],
 		});
 
-		this.sendControl({ t: "upgrade", id, path: options.path, headers: options.headers });
+		this.sendControl({
+			t: "upgrade",
+			id,
+			path: options.path,
+			headers: options.headers,
+		});
 
 		const timeout = new Promise<UpgradeOutcome>((resolve) => {
 			const timer = setTimeout(() => {
@@ -450,7 +478,8 @@ export class TunnelSession {
 	/** 向一个已绑定的套接字流发送字节。 */
 	sendSocket(id: StreamId, bytes: Uint8Array): void {
 		const stream = this.streams.get(id);
-		if (stream === undefined || stream.kind !== "socket" || stream.settled) return;
+		if (stream === undefined || stream.kind !== "socket" || stream.settled)
+			return;
 		this.sendData("socket", id, bytes);
 	}
 
@@ -495,7 +524,8 @@ export class TunnelSession {
 	sweep(): void {
 		const now = Date.now();
 		for (const [id, stream] of [...this.streams]) {
-			if (stream.kind === "socket" || now - stream.createdAt <= HTTP_TIMEOUT_MS) continue;
+			if (stream.kind === "socket" || now - stream.createdAt <= HTTP_TIMEOUT_MS)
+				continue;
 			stream.settled = true;
 			this.streams.delete(id);
 			this.report(`流 ${String(id)} 超时，已释放`);
@@ -507,14 +537,18 @@ export class TunnelSession {
 	private allocateId(): StreamId {
 		for (let attempt = 0; attempt < 1_000_000; attempt += 1) {
 			const candidate = this.nextId;
-			this.nextId = this.nextId >= Number.MAX_SAFE_INTEGER - 1 ? 1 : this.nextId + 1;
+			this.nextId =
+				this.nextId >= Number.MAX_SAFE_INTEGER - 1 ? 1 : this.nextId + 1;
 			if (!this.streams.has(candidate)) return candidate;
 		}
 		throw new Error("隧道：没有可用的流 id");
 	}
 
 	/** 为一次等待加超时，并在超时时释放流。 */
-	private async withTimeout(promise: Promise<HttpResponse>, id: StreamId): Promise<HttpResponse> {
+	private async withTimeout(
+		promise: Promise<HttpResponse>,
+		id: StreamId,
+	): Promise<HttpResponse> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => {
@@ -547,7 +581,8 @@ export class TunnelSession {
 	private sendData(kind: DataKind, id: StreamId, payload: Uint8Array): void {
 		// 协商完成前不可能有数据帧；若发生，按二进制发送（插件默认 hybrid）。
 		const framing = this.framing ?? "hybrid";
-		if (isBinaryData(framing)) this.peer.send(encodeDataFrame(kind, id, payload));
+		if (isBinaryData(framing))
+			this.peer.send(encodeDataFrame(kind, id, payload));
 		else this.peer.send(encodeDataFrameJson(kind, id, payload));
 	}
 
@@ -556,7 +591,9 @@ export class TunnelSession {
 		try {
 			this.peer.send(text);
 		} catch (error) {
-			this.report(`发送失败：${error instanceof Error ? error.message : String(error)}`);
+			this.report(
+				`发送失败：${error instanceof Error ? error.message : String(error)}`,
+			);
 		}
 	}
 }

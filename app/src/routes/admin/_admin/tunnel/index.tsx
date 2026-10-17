@@ -62,11 +62,18 @@ function TunnelDevicesPage() {
 	const initialData = Route.useLoaderData();
 	const { hasPermission } = useAdminAuth();
 	const [keyword, setKeyword] = useState("");
-	const [status, setStatus] = useState<TunnelDeviceFilters["status"]>(undefined);
+	const [status, setStatus] =
+		useState<TunnelDeviceFilters["status"]>(undefined);
 	const [enrollOpen, setEnrollOpen] = useState(false);
 	const [enrolling, setEnrolling] = useState(false);
 	const [issued, setIssued] = useState<
-		{ code: string; expiresAt: string; publicHost: string; expectedName: string } | undefined
+		| {
+				code: string;
+				expiresAt: string;
+				publicHost: string;
+				expectedName: string;
+		  }
+		| undefined
 	>();
 	const [form] = Form.useForm();
 
@@ -134,15 +141,20 @@ function TunnelDevicesPage() {
 			{ error: next === "disabled" ? "停用失败" : "启用失败" },
 		);
 		if (err) return;
-		message.success(next === "disabled" ? "设备已停用并断开隧道" : "设备已启用");
+		message.success(
+			next === "disabled" ? "设备已停用并断开隧道" : "设备已启用",
+		);
 		await list.reload();
 	};
 
 	/** 立即断开 */
 	const handleDisconnect = async (record: TunnelDeviceRow) => {
-		const [, err] = await sfnUnwrap(disconnectTunnelSFn({ data: { id: record.id } }), {
-			error: "断开失败",
-		});
+		const [, err] = await sfnUnwrap(
+			disconnectTunnelSFn({ data: { id: record.id } }),
+			{
+				error: "断开失败",
+			},
+		);
 		if (err) return;
 		message.success("已断开隧道");
 		await list.reload();
@@ -150,9 +162,12 @@ function TunnelDevicesPage() {
 
 	/** 吊销 */
 	const handleRevoke = async (record: TunnelDeviceRow) => {
-		const [, err] = await sfnUnwrap(revokeTunnelDeviceSFn({ data: { id: record.id } }), {
-			error: "吊销失败",
-		});
+		const [, err] = await sfnUnwrap(
+			revokeTunnelDeviceSFn({ data: { id: record.id } }),
+			{
+				error: "吊销失败",
+			},
+		);
 		if (err) return;
 		message.success("设备已吊销");
 		await list.reload();
@@ -194,7 +209,9 @@ function TunnelDevicesPage() {
 					<Input.Search
 						placeholder="搜索设备名或公开域名..."
 						value={keyword}
-						onChange={(e: ChangeEvent<HTMLInputElement>) => setKeyword(e.target.value)}
+						onChange={(e: ChangeEvent<HTMLInputElement>) =>
+							setKeyword(e.target.value)
+						}
 						onSearch={handleSearch}
 						allowClear
 						style={{ width: 240 }}
@@ -219,7 +236,9 @@ function TunnelDevicesPage() {
 				columns={columns}
 				rowKey="id"
 				loading={list.loading}
-				locale={{ emptyText: "暂无设备。点击「签发注册码」为第一台机器接入授权。" }}
+				locale={{
+					emptyText: "暂无设备。点击「签发注册码」为第一台机器接入授权。",
+				}}
 				onChange={list.onTableChange}
 				pagination={list.pagination}
 			/>
@@ -296,7 +315,7 @@ function TunnelDevicesPage() {
 						<Typography.Paragraph>
 							把它写进目标机的插件配置：
 							<Typography.Text code>
-								{"{ enrollCode: \"" + issued.code + "\" }"}
+								{`{ enrollCode: "${issued.code}" }`}
 							</Typography.Text>
 						</Typography.Paragraph>
 					</>

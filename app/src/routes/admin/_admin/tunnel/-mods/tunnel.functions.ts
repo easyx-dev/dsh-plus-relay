@@ -12,17 +12,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
+	disconnectTunnel,
+	getTunnelDeviceList,
+	getTunnelPresenceSummary,
+} from "#/services/tunnel/tunnel-admin.server";
+import {
 	disconnectDeviceSchema,
 	issueEnrollCodeSchema,
 	revokeDeviceSchema,
 	setDeviceStatusSchema,
 	tunnelDeviceListSchema,
 } from "#/services/tunnel/tunnel-device.schemas";
-import {
-	disconnectTunnel,
-	getTunnelDeviceList,
-	getTunnelPresenceSummary,
-} from "#/services/tunnel/tunnel-admin.server";
 import {
 	deleteDevice,
 	issueEnrollCode,
@@ -75,10 +75,15 @@ export const setTunnelDeviceStatusSFn = createServerFn({ method: "POST" })
 	.validator(setDeviceStatusSchema)
 	.handler(async ({ data, context }) => {
 		const device = await setDeviceStatus(data.id, data.status);
-		logCrud(context.user, "tunnel", data.status === "active" ? "enable" : "disable", {
-			id: data.id,
-			name: device?.name,
-		});
+		logCrud(
+			context.user,
+			"tunnel",
+			data.status === "active" ? "enable" : "disable",
+			{
+				id: data.id,
+				name: device?.name,
+			},
+		);
 		// 停用时同时断开在线隧道：否则「停用」要等到下次重连才生效，
 		// 而那可能永远不会发生。
 		if (data.status === "disabled") disconnectTunnel(data.id);
@@ -94,7 +99,13 @@ export const revokeTunnelDeviceSFn = createServerFn({ method: "POST" })
 		// 而先断开能保证即使删除失败，访问也已经被切断。
 		const disconnected = disconnectTunnel(data.id);
 		const removed = await deleteDevice(data.id);
-		logCrud(context.user, "tunnel", "revoke", { id: data.id }, { detail: { disconnected } });
+		logCrud(
+			context.user,
+			"tunnel",
+			"revoke",
+			{ id: data.id },
+			{ detail: { disconnected } },
+		);
 		return { ok: removed, disconnected };
 	});
 

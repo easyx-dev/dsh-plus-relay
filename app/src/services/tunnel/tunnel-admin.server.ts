@@ -9,17 +9,17 @@
  * 经过权限校验。
  */
 
-import { and, eq, isNull, or, ilike } from "drizzle-orm";
+import { and, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "#/db/index";
-import { tunnelDevice, type TunnelDevice } from "#/db/schema";
+import { type TunnelDevice, tunnelDevice } from "#/db/schema";
 import {
 	buildSortClause,
 	executePaginatedQuery,
 	notDeleted,
 	paginationOffset,
 } from "#/shared-services/query/query-utils.server";
-import type { PaginatedResult, SortOrder } from "#/types/query";
 import { tunnelRegistry } from "#/tunnel/registry";
+import type { PaginatedResult, SortOrder } from "#/types/query";
 import type { DeviceStatus } from "./tunnel-device.server";
 
 /** 列表查询参数。 */
@@ -62,7 +62,14 @@ function withPresence(device: TunnelDevice): TunnelDeviceRow {
 export async function getTunnelDeviceList(
 	params: TunnelDeviceListParams = {},
 ): Promise<PaginatedResult<TunnelDeviceRow>> {
-	const { keyword, status, page = 1, pageSize = 20, sortField, sortOrder } = params;
+	const {
+		keyword,
+		status,
+		page = 1,
+		pageSize = 20,
+		sortField,
+		sortOrder,
+	} = params;
 	const offset = paginationOffset(page, pageSize);
 
 	const keywordTrimmed = keyword?.trim();
@@ -96,7 +103,13 @@ export async function getTunnelDeviceList(
 	);
 
 	const result = await executePaginatedQuery(
-		db.select().from(tunnelDevice).where(where).orderBy(sortClause).limit(pageSize).offset(offset),
+		db
+			.select()
+			.from(tunnelDevice)
+			.where(where)
+			.orderBy(sortClause)
+			.limit(pageSize)
+			.offset(offset),
 		db.$count(tunnelDevice, where),
 		page,
 		pageSize,
@@ -119,7 +132,10 @@ export interface TunnelPresenceSummary {
  * @returns 摘要。
  */
 export async function getTunnelPresenceSummary(): Promise<TunnelPresenceSummary> {
-	const total = await db.$count(tunnelDevice, notDeleted(tunnelDevice.deletedAt));
+	const total = await db.$count(
+		tunnelDevice,
+		notDeleted(tunnelDevice.deletedAt),
+	);
 	return { online: tunnelRegistry().size, total };
 }
 
@@ -133,7 +149,10 @@ export async function getTunnelPresenceSummary(): Promise<TunnelPresenceSummary>
  * @returns 是否确实断开了一条在线隧道。
  */
 export function disconnectTunnel(deviceId: string): boolean {
-	return tunnelRegistry().disconnect(deviceId, "disconnected by an administrator");
+	return tunnelRegistry().disconnect(
+		deviceId,
+		"disconnected by an administrator",
+	);
 }
 
 /**
@@ -146,7 +165,8 @@ export function disconnectAllTunnels(): number {
 	const ids = registry.list().map((tunnel) => tunnel.deviceId);
 	let count = 0;
 	for (const id of ids) {
-		if (registry.disconnect(id, "all tunnels disconnected by an administrator")) count += 1;
+		if (registry.disconnect(id, "all tunnels disconnected by an administrator"))
+			count += 1;
 	}
 	return count;
 }

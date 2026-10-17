@@ -57,7 +57,10 @@ class TunnelRegistry {
 	attach(tunnel: LiveTunnel): AttachResult {
 		const host = tunnel.publicHost.trim().toLowerCase();
 		if (host === "") {
-			return { kind: "rejected", reason: "device has no publicHost configured" };
+			return {
+				kind: "rejected",
+				reason: "device has no publicHost configured",
+			};
 		}
 
 		// 同一 authority 只能属于一个设备，否则浏览器请求的归属就是不确定的。
@@ -103,7 +106,9 @@ class TunnelRegistry {
 	findByHost(host: string): LiveTunnel | undefined {
 		const normalized = host.trim().toLowerCase();
 		// 带端口的 Host 也要能匹配到只登记了域名的设备。
-		const bare = normalized.includes(":") ? normalized.slice(0, normalized.indexOf(":")) : normalized;
+		const bare = normalized.includes(":")
+			? normalized.slice(0, normalized.indexOf(":"))
+			: normalized;
 		const deviceId = this.byHost.get(normalized) ?? this.byHost.get(bare);
 		return deviceId === undefined ? undefined : this.byDevice.get(deviceId);
 	}
@@ -124,7 +129,9 @@ class TunnelRegistry {
 	 * @returns 隧道快照（按连接时间升序）。
 	 */
 	list(): LiveTunnel[] {
-		return [...this.byDevice.values()].sort((a, b) => a.connectedAt - b.connectedAt);
+		return [...this.byDevice.values()].sort(
+			(a, b) => a.connectedAt - b.connectedAt,
+		);
 	}
 
 	/** 在线设备数量。 */
@@ -176,7 +183,10 @@ const REGISTRY_KEY = Symbol.for("dsh-plus-relay.tunnelRegistry");
 
 /** 取进程级注册表单例。 */
 export function tunnelRegistry(): TunnelRegistry {
-	const holder = globalThis as unknown as Record<symbol, TunnelRegistry | undefined>;
+	const holder = globalThis as unknown as Record<
+		symbol,
+		TunnelRegistry | undefined
+	>;
 	holder[REGISTRY_KEY] ??= new TunnelRegistry();
 	return holder[REGISTRY_KEY];
 }
