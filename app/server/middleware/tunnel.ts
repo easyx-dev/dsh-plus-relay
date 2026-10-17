@@ -25,7 +25,7 @@ import { defineHandler } from "nitro";
 import { getRequestIP } from "h3";
 import { tunnelRegistry } from "#/tunnel/registry";
 import { classifyHost } from "#/tunnel/host";
-import { isInfrastructurePath } from "#/tunnel/infrastructure";
+import { isInfrastructurePath, isWebSocketUpgrade } from "#/tunnel/infrastructure";
 import { proxyRequest, toBodyInit } from "#/tunnel/proxy";
 import { verifyAdminCookie } from "#/tunnel/admin-auth.server";
 import { isRegisteredHost } from "#/services/tunnel/tunnel-device.server";
@@ -43,6 +43,13 @@ export default defineHandler(async (event) => {
 	// 基础设施端点无条件放行：healthcheck 用 loopback + 无 Cookie 调用，
 	// 若按隧道逻辑处理会被重定向，容器即被判为不健康（实测踩过）。
 	if (isInfrastructurePath(url.pathname)) return;
+
+	// **WebSocket 升级必须放行**：本中间件是全局的，也会看到升级请求。
+	// 若不跳过，它会把 `/api/remote.mux` 当成普通 GET 代理进隧道，
+	// 于是真实升级永远到不了 WS 路由 —— 症状是浏览器「一直显示连接中」
+	// （实测：relay 日志出现 "/api/remote.mux 隧道请求失败"）。
+	// WS 升级由 server/routes/api/remote.mux.ts 独占处理。
+	if (isWebSocketUpgrade(event.req)) return;
 
 	const host = event.req.headers.get("host") ?? "";
 	const role = classifyHost(host);
