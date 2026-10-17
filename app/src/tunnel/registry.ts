@@ -151,6 +151,19 @@ class TunnelRegistry {
 		this.byDevice.clear();
 		this.byHost.clear();
 	}
+
+	/**
+	 * 该 authority 当前是否有在线隧道。
+	 *
+	 * 与 {@link findByHost} 等价，单独命名是为了让调用点的意图更清楚
+	 * （「是否在线」而不是「取隧道」）。
+	 *
+	 * @param host - 请求的 Host 头。
+	 * @returns 是否在线。
+	 */
+	isHostOnline(host: string): boolean {
+		return this.findByHost(host) !== undefined;
+	}
 }
 
 /**

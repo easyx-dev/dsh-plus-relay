@@ -12,7 +12,7 @@
  */
 
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import {
 	tunnelDevice,
@@ -306,6 +306,34 @@ export async function markDeviceSeen(
 		.update(tunnelDevice)
 		.set({ lastSeenAt: new Date(), lastSeenIp: remoteAddress ?? null })
 		.where(eq(tunnelDevice.id, id));
+}
+
+/**
+ * 判断一个 authority 是否已注册为某台设备的公开域名。
+ *
+ * 用于区分「已注册但当前离线」与「根本不是本 relay 的域名」：
+ * 前者应返回 503（设备暂时不可达），后者应返回 404（不泄露本 relay 服务哪些域名）。
+ *
+ * @param publicHost - 请求的 Host（可含端口；比较时忽略端口）。
+ * @returns 是否已注册。
+ */
+export async function isRegisteredHost(publicHost: string): Promise<boolean> {
+	const bare = publicHost.trim().toLowerCase();
+	const withoutPort = bare.includes(":") ? bare.slice(0, bare.indexOf(":")) : bare;
+	if (withoutPort === "") return false;
+
+	const [row] = await db
+		.select({ id: tunnelDevice.id })
+		.from(tunnelDevice)
+		.where(
+			and(
+				// 用 lower() 比较：Host 大小写不敏感，而库里存的是注册时的原样值。
+				sql`lower(${tunnelDevice.publicHost}) in (${withoutPort}, ${bare})`,
+				isNull(tunnelDevice.deletedAt),
+			),
+		)
+		.limit(1);
+	return row !== undefined;
 }
 
 /** 列出仍有效的注册码（未使用且未过期）。 */

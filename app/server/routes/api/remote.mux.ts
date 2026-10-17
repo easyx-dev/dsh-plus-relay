@@ -25,7 +25,7 @@
 
 import { defineWebSocketHandler } from "nitro";
 import { tunnelRegistry } from "#/tunnel/registry";
-import { isTunnelCandidate } from "#/tunnel/host";
+import { classifyHost } from "#/tunnel/host";
 import { proxyUpgrade } from "#/tunnel/proxy";
 import { verifyAdminCookie } from "#/tunnel/admin-auth.server";
 import { logger } from "#/shared-services/logger";
@@ -50,21 +50,22 @@ function tunnelSocketHandler(label: string) {
 			const host = request.headers.get("host") ?? "";
 
 			// 非隧道域名：不拦截，交给管理端（返回 404 以免暴露本路由）。
-			if (!isTunnelCandidate(host)) {
+			// 管理域名上不该有人连这个 WS 路径；未知域名同样拒绝。
+			if (classifyHost(host) !== "tunnel") {
 				throw new Response("not found", { status: 404 });
+			}
+
+			// 先认证再查隧道：否则「哪些域名已注册」会成为无需登录即可探测的信息。
+			const admin = await verifyAdminCookie(request.headers.get("cookie"));
+			if (admin === undefined) {
+				logger.info({ host, label }, "隧道 WS 访问被拒：未通过 relay 认证");
+				throw new Response("unauthorized", { status: 401 });
 			}
 
 			const tunnel = tunnelRegistry().findByHost(host);
 			if (tunnel === undefined) {
 				logger.warn({ host, label }, "隧道 WS 请求失败：该 authority 没有在线隧道");
 				throw new Response("no tunnel", { status: 503 });
-			}
-
-			// 第 ③ 层：浏览器访问认证。
-			const admin = await verifyAdminCookie(request.headers.get("cookie"));
-			if (admin === undefined) {
-				logger.info({ host, label }, "隧道 WS 访问被拒：未通过 relay 认证");
-				throw new Response("unauthorized", { status: 401 });
 			}
 
 			// 与插件协商升级；失败时如实回放上游状态而不是笼统 502。
