@@ -1,0 +1,21 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+.env.*
+.env
+!.env.example
+.nitro
+.tanstack
+.wrangler
+.output
+.vinxi
+__unconfig*
+todos.json
+.tmp
+.data
+.volumes
+
+# Playwright 输出
+test-results/
+playwright-report/

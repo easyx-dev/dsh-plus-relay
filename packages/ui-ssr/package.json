@@ -1,0 +1,29 @@
+{
+  "name": "@fsdx/ui-ssr",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./ui": "./src/components/ui/index.ts",
+    "./theme": "./src/components/theme/index.ts",
+    "./form": "./src/components/form/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "check": "tsc --noEmit && biome check",
+    "format": "biome format",
+    "lint": "biome lint",
+    "lint:fix": "biome check --write"
+  },
+  "dependencies": {
+    "@fsdx/lib": "workspace:*",
+    "@radix-ui/react-slot": "^1.5.0",
+    "class-variance-authority": "^0.7.1",
+    "embla-carousel-autoplay": "^8.6.0",
+    "embla-carousel-react": "^8.6.0"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  }
+}
