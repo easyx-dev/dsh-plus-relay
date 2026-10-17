@@ -19,6 +19,15 @@ export {
 } from "./track";
 export { contentTranslation, uiTranslation } from "./translation";
 export {
+	type NewTunnelDevice,
+	type TunnelDevice,
+	tunnelDevice,
+} from "./tunnel-device";
+export {
+	type TunnelEnrollCode,
+	tunnelEnrollCode,
+} from "./tunnel-enroll-code";
+export {
 	type NotifyChannelConfig,
 	type UserConfig,
 	type UserNotifyChannels,

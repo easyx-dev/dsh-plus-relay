@@ -45,8 +45,14 @@ const config = defineConfig({
 			},
 		}),
 		viteReact(),
-		// Nitro 仅负责打包，server.ts 由 Nitro 自动检测作为 server entry
-		nitro(),
+		// Nitro 仅负责打包，server.ts 由 Nitro 自动检测作为 server entry。
+		// - serverDir 打开目录扫描，使 app/server/routes/ 下的文件（含隧道 WebSocket 端点）
+		//   被自动注册；默认为 false，不扫描。
+		// - features.websocket 打开 CrossWS 运行时支持，隧道端点依赖 peer.send 等能力。
+		nitro({
+			features: { websocket: true },
+			serverDir: "./server",
+		}),
 		// 修复：Vite dev server 在 Sec-Fetch-Dest: image 时会将路由当作静态资源拦截，
 		// 导致 <img> 标签加载图片返回 404。此插件在 Vite 内部中间件之前移除该请求头
 		secFetchDestImageFix(),
