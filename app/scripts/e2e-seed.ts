@@ -26,15 +26,40 @@ if (jwtSecret === undefined || jwtSecret === "") {
 	throw new Error("缺少 JWT_SECRET");
 }
 
-// 复用/创建 root 管理员。
-const [existing] = await db.select().from(adminUser).where(eq(adminUser.username, username)).limit(1);
-let adminId;
-if (existing !== undefined) {
-	adminId = existing.id;
-	await db
-		.update(adminUser)
-		.set({ status: "active", passwordHash: await bcrypt.hash(password, 10), isRoot: true })
-		.where(eq(adminUser.id, adminId));
+/*
+ * 取得一个 root 管理员，用于签发验证用的 Cookie。
+ *
+ * ## 为什么优先复用既有 root，而不是新建一个
+ *
+ * 数据库上有 `idx_admin_user_single_root`（`UNIQUE (is_root) WHERE is_root = true`），
+ * 即**全库只能有一个 root**。因此「新建 root」在已有正式超管的库上必然失败，
+ * 报的是唯一约束冲突。
+ *
+ * 更严重的是：早期实现允许按用户名复用，并把该账号的**密码重置**为验证口令。
+ * 若它恰好命中正式超管（例如用户名同为 `admin`），就会悄悄改掉真实密码。
+ *
+ * 因此规则是：
+ *   1. 已有 root → **原样复用，绝不修改密码**（只签发一个 Cookie）
+ *   2. 没有 root → 新建验证用的 root（全新库，例如 CI 里跑迁移之后）
+ *
+ * 这样验证在任何库上都能跑，且对正式账号零副作用。
+ */
+const [existingRoot] = await db
+	.select({ id: adminUser.id, username: adminUser.username })
+	.from(adminUser)
+	.where(eq(adminUser.isRoot, true))
+	.limit(1);
+
+let adminId: string;
+let cookieUsername: string;
+
+if (existingRoot !== undefined) {
+	adminId = existingRoot.id;
+	cookieUsername = existingRoot.username;
+	logger.info(
+		{ username: existingRoot.username },
+		"复用既有的 root 管理员（不改动其密码）",
+	);
 } else {
 	const [created] = await db
 		.insert(adminUser)
@@ -49,11 +74,16 @@ if (existing !== undefined) {
 		.returning({ id: adminUser.id });
 	if (created === undefined) throw new Error("创建管理员失败");
 	adminId = created.id;
+	cookieUsername = username;
 }
 
 // 用与登录完全相同的签发逻辑生成 Cookie，确保被测的是真实链路。
 const jwt = createJwt({ secret: jwtSecret, logger });
-const token = await jwt.signToken({ userId: adminId, username, userType: "admin" });
+const token = await jwt.signToken({
+	userId: adminId,
+	username: cookieUsername,
+	userType: "admin",
+});
 const adminCookie = `${COOKIE_NAMES.ADMIN_TOKEN}=${token}`;
 
 // 清理上一次验证留下的设备：publicHost 上有「未删除唯一」约束，
