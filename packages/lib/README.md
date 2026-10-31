@@ -1,6 +1,6 @@
 # @fsdx/lib
 
-纯可复用逻辑库，无 React 依赖、零全局态、不读 env/db、不做日志耦合。`src/` 下每个 subpath 对应一个模块子文件夹（含 `index.ts` 入口与内部文件，如 `ms/`、`cache/`、`semaphore/`），是 ui-ssr / ui-spa / app / shared-services 四者的公共底座。
+纯可复用逻辑库，无 React 依赖、零全局态、不读 env/db、不做日志耦合。`src/` 下每个 subpath 对应一个模块子文件夹（含 `index.ts` 入口与内部文件，如 `ms/`、`cache/`、`semaphore/`），是 ui-spa / app / shared-services 三者的公共底座。
 
 ## 定位与边界
 
@@ -62,4 +62,4 @@
 - 应用层架构与目录职责：[docs/architecture-overview.md](../../docs/architecture-overview.md)
 - 缓存体系（实例归属与懒加载约定）：[docs/cache-system.md](../../docs/cache-system.md)
 - 数据库 Schema（业务层，位于 app）：[docs/database-design.md](../../docs/database-design.md)
-- 组件库：[@fsdx/ui-ssr](../ui-ssr/README.md)（shadcn）、[@fsdx/ui-spa](../ui-spa/README.md)（antd）
+- 组件库：[@fsdx/ui-spa](../ui-spa/README.md)（antd，两端共用）

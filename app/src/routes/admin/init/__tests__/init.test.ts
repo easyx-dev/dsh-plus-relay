@@ -27,7 +27,6 @@ describe("buildInitData", () => {
 		});
 		expect(result.siteName).toBe("FSDX");
 		expect(result.smtp).toBeUndefined();
-		expect(result.ai).toBeUndefined();
 		expect(result.sms).toBeUndefined();
 	});
 
@@ -73,26 +72,6 @@ describe("buildInitData", () => {
 		expect(result.smtp).toBeUndefined();
 	});
 
-	it("提供 AI 配置时 ai 不为 undefined", () => {
-		const result = buildInitData({
-			...baseInput,
-			aiBaseUrl: "https://api.test.com",
-			aiApiKey: "sk-test",
-			aiModel: "deepseek-chat",
-		});
-
-		expect(result.ai).toBeDefined();
-		expect(result.ai!.baseUrl).toBe("https://api.test.com");
-		expect(result.ai!.apiKey).toBe("sk-test");
-		expect(result.ai!.model).toBe("deepseek-chat");
-	});
-
-	it("AI 全部字段为 undefined", () => {
-		const result = buildInitData(baseInput);
-
-		expect(result.ai).toBeUndefined();
-	});
-
 	it("提供 SMS 配置时 sms 不为 undefined", () => {
 		const result = buildInitData({
 			...baseInput,
@@ -118,13 +97,11 @@ describe("buildInitData", () => {
 			...baseInput,
 			siteName: "AllConfigSite",
 			smtpHost: "smtp.test.com",
-			aiBaseUrl: "https://api.test.com",
 			smsProvider: "aliyun",
 		});
 
 		expect(result.siteName).toBe("AllConfigSite");
 		expect(result.smtp).toBeDefined();
-		expect(result.ai).toBeDefined();
 		expect(result.sms).toBeDefined();
 	});
 });

@@ -1,10 +1,12 @@
-# fsdx-web
+# dsh-plus-relay
 
-基于 TanStack Start 构建的全栈开发工程基座。内置双端认证/RBAC、事件埋点、国际化、缓存、审计、文件存储等基础设施，支持管理端和客户端前台，并附新闻业务示例，可快速扩展为任意业务系统。
+公网侧 relay：把内网里的 DSH 经**出站隧道**暴露给浏览器，并自带一套 antd 管理端（设备、用户、角色、配置、文件、日志、埋点）。
+
+基于 TanStack Start 构建，涵盖管理端（`/admin`，antd）与客户端门户（`/`，antd + Tailwind），两端都是浏览器渲染。
 
 ## 技术栈
 
-TanStack Start · React 19 · TypeScript · PostgreSQL + Drizzle ORM · Ant Design 6 · shadcn/ui · Tailwind CSS 4 · i18next · JWT + bcryptjs · Pino · Vite · Biome · Vitest
+TanStack Start · React 19 · TypeScript · SQLite（node:sqlite）+ Drizzle ORM · Ant Design 6 · Tailwind CSS 4 · i18next · JWT + bcryptjs · Pino · Vite · Biome · Vitest
 
 > 各技术版本号以 [AGENTS.md](AGENTS.md) 技术栈表为准。
 
@@ -16,24 +18,27 @@ pnpm install
 
 # 配置环境变量（位于 app/ 下）
 cp app/.env.example app/.env
-# 编辑 app/.env 填写 DATABASE_URL 和 JWT_SECRET
+# 编辑 app/.env 填写 DATABASE_URL（SQLite 文件路径，默认 ./data/data.db）和 JWT_SECRET
 
 # 生成并运行数据库迁移
 pnpm db:generate
 pnpm db:migrate
 
-# 启动开发服务器 (端口 3000)
+# 启动开发服务器（端口 7788）
 pnpm dev
 ```
 
 首次部署访问 `/admin`，系统自动跳转到初始化页面。
 
-## 双端入口
+## 两端入口
 
 | 端 | 入口 | UI | 渲染模式 |
 |----|------|-----|---------|
-| 管理端 | `/admin` | Ant Design | SPA |
-| 客户端前台 | `/` | shadcn/ui + Tailwind | SSR |
+| 管理端 | `/admin` | Ant Design | 浏览器渲染 |
+| 客户端门户 | `/` | Ant Design + Tailwind | 浏览器渲染 |
+| 隧道流量 | `/d/<设备ID>/` | 被穿透的 DSH 自己 | 由 DSH 决定 |
+
+> relay 自己占根路径，设备流量只占 `/d/<设备ID>/`；没有 basepath，也没有 `RELAY_ADMIN_BASE`。旧的 `/dsh_relay/**` 链接会 301/308 跳到新地址（保留一个版本）。
 
 ## 命令
 
@@ -60,10 +65,9 @@ pnpm dev
 | 包 | 说明 |
 |----|------|
 | [@fsdx/lib](packages/lib/README.md) | 纯逻辑库：同构纯工具（ms/export/cn/match-permission/date-format）+ 通用非单例基础设施（cache/semaphore/task-manager/batch-writer/storage 契约），无 React |
-| [@fsdx/ui-ssr](packages/ui-ssr/README.md) | shadcn 基础组件（前台 SSR），颜色 token 由宿主注入 |
-| [@fsdx/ui-spa](packages/ui-spa/README.md) | antd 管理端组件（表格/上传/编辑器/静态方法桥接），antd 单实例 |
+| [@fsdx/ui-spa](packages/ui-spa/README.md) | antd 组件库（表格/上传/编辑器/表单辅助/主题/静态方法桥接），antd 单实例 |
 
-> AI 富文本工作台（`@easyx/ai-rich-editor`）与图片处理套件（`@easyx/image-toolkit`）已抽离为独立发布的 npm 包，不在本仓库内维护，接入方式见各自 npm 包 README。
+> `@easyx/image-toolkit` 仅以**服务端根入口**用于上传时的魔数嗅探与尺寸解析；图片编辑功能已移除。
 
 ## 文档
 
@@ -74,7 +78,7 @@ pnpm dev
 | [认证与权限](docs/auth-permission-model.md) | 双用户体系、RBAC、JWT、中间件链路 |
 | [缓存体系](docs/cache-system.md) | MemoryCache 设计、缓存实例清单（以代码为准，部分位 `src/services/`、部分位 `src/shared-services/`）、生命周期 |
 | [管理端设计规范](docs/admin-design.md) | 页头三段式、筛选落点、列宽预算、操作列、弹窗与抽屉、表单、状态与反馈、分析页（规则本体见 `.agents/skills/admin-design`） |
-| [国际化](docs/i18n.md) | 两层翻译模型、语言检测链路、缓存与写路径、实体翻译接入 |
+| [国际化](docs/i18n.md) | UI 翻译模型、语言检测链路、缓存与写路径 |
 | [事件埋点](docs/event-tracking.md) | 客户端 SDK、服务端校验、缓冲写入、查询分析 |
 | [部署运维](docs/deployment-ops.md) | 启动流程、定时任务、日志、优雅关闭 |
 | [项目生态与衍生协同](docs/project-ecosystem.md) | 基座模板定位、衍生项目双向同步、命名面收敛、回灌净化 |

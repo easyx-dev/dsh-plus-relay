@@ -8,7 +8,7 @@ import { COOKIE_NAMES } from "#/constants/cookie-names";
 // hoisted 在 import 前设置 env，保证 jwt 单例创建时密钥就绪
 vi.hoisted(() => {
 	process.env.JWT_SECRET = "test-jwt-secret-at-least-32-characters-long!!";
-	process.env.DATABASE_URL = "postgres://localhost/test";
+	process.env.DATABASE_URL = ":memory:";
 });
 
 vi.mock("#/shared-services/logger", () => ({

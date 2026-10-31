@@ -2,8 +2,8 @@
  * 系统初始化服务：首次启动时的超级管理员创建与配置写入
  */
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
-import { db, withTransaction } from "#/db/index";
+import { eq, sql } from "drizzle-orm";
+import { db } from "#/db/index";
 import { adminRole, adminUser, clientRole } from "#/db/schema";
 import {
 	loadConfigCache,
@@ -26,11 +26,6 @@ export interface InitData {
 		user?: string;
 		pass?: string;
 		from?: string;
-	};
-	ai?: {
-		baseUrl?: string;
-		apiKey?: string;
-		model?: string;
 	};
 	sms?: {
 		provider?: string;
@@ -62,23 +57,28 @@ export async function initSystem(data: InitData): Promise<{
 	success: boolean;
 	message: string;
 }> {
-	const { admin, siteName, smtp, ai, sms } = data;
+	const { admin, siteName, smtp, sms } = data;
 
-	// 使用事务包裹，避免并发初始化
-	return withTransaction(async (tx) => {
+	// 手动 BEGIN/COMMIT：node:sqlite 的事务回调必须是同步的，而这里要 await
+	// bcrypt.hash 与 upsertConfig，因此不能用 db.transaction（详见 .agents/skills/db-sqlite §8.3）
+	db.run(sql.raw("BEGIN"));
+	try {
 		// 事务内再次校验：防止并发场景下重复初始化
-		const [existingRoot] = await tx
+		const existingRoot = db
 			.select()
 			.from(adminUser)
 			.where(eq(adminUser.isRoot, true))
-			.limit(1);
+			.limit(1)
+			.get();
 
 		if (existingRoot) {
+			// 早退必须先回滚，否则事务悬挂
+			db.run(sql.raw("ROLLBACK"));
 			return { success: false, message: "系统已初始化，禁止重复操作" };
 		}
 
 		// 1. 创建超级管理员角色（幂等：如已存在则先查后返）
-		const [superRole] = await tx
+		const superRole = db
 			.insert(adminRole)
 			.values({
 				name: "超级管理员",
@@ -87,18 +87,18 @@ export async function initSystem(data: InitData): Promise<{
 				description: "拥有全部权限的超级管理员角色",
 			})
 			.onConflictDoNothing()
-			.returning();
+			.returning()
+			.get();
 
-		// onConflictDoNothing 返回空数组表示记录已存在，此时查询已有记录
+		// onConflictDoNothing 返回 undefined 表示记录已存在，此时查询已有记录
 		const effectiveRole =
 			superRole ??
-			(
-				await tx
-					.select()
-					.from(adminRole)
-					.where(eq(adminRole.slug, "super-admin"))
-					.limit(1)
-			)[0];
+			db
+				.select()
+				.from(adminRole)
+				.where(eq(adminRole.slug, "super-admin"))
+				.limit(1)
+				.get();
 
 		if (!effectiveRole) {
 			throw new Error("无法创建或查找超级管理员角色");
@@ -122,24 +122,27 @@ export async function initSystem(data: InitData): Promise<{
 			},
 		];
 		for (const seed of clientRoleSeeds) {
-			const [existing] = await tx
+			const existing = db
 				.select()
 				.from(clientRole)
 				.where(eq(clientRole.slug, seed.slug))
-				.limit(1);
+				.limit(1)
+				.get();
 			if (existing) continue;
-			await tx.insert(clientRole).values({
-				name: seed.name,
-				slug: seed.slug,
-				permissions: seed.permissions,
-				description: seed.description,
-			});
+			db.insert(clientRole)
+				.values({
+					name: seed.name,
+					slug: seed.slug,
+					permissions: seed.permissions,
+					description: seed.description,
+				})
+				.run();
 		}
 		logger.info({ count: clientRoleSeeds.length }, "客户端预置角色已创建");
 
 		// 2. 创建 root 管理员用户
 		const passwordHash = await bcrypt.hash(admin.password, 10);
-		const [rootUser] = await tx
+		const rootUser = db
 			.insert(adminUser)
 			.values({
 				username: admin.username,
@@ -149,7 +152,8 @@ export async function initSystem(data: InitData): Promise<{
 				isRoot: true,
 				status: "active",
 			})
-			.returning();
+			.returning()
+			.get();
 
 		logger.info(
 			{ userId: rootUser.id, username: rootUser.username },
@@ -218,26 +222,7 @@ export async function initSystem(data: InitData): Promise<{
 				);
 		}
 
-		// 5. 写入 AI 配置（用户可选填写：单个厂商）
-		if (ai?.baseUrl && ai.apiKey && ai.model) {
-			await upsertConfig(
-				"ai_providers",
-				JSON.stringify({
-					default: {
-						name: "默认厂商",
-						baseUrl: ai.baseUrl,
-						apiKey: ai.apiKey,
-						default: true,
-						models: { [ai.model]: { name: ai.model, default: true } },
-					},
-				}),
-				"AI 厂商配置",
-				"json",
-				"AI设置",
-			);
-		}
-
-		// 6. 写入短信配置（用户可选填写）
+		// 5. 写入短信配置（用户可选填写）
 		if (sms) {
 			if (sms.provider) {
 				await upsertConfig(
@@ -285,7 +270,11 @@ export async function initSystem(data: InitData): Promise<{
 		// 7. 重新加载配置缓存，确保 getConfig 能读取到最新值
 		await loadConfigCache();
 
+		db.run(sql.raw("COMMIT"));
 		logger.info("系统初始化完成");
 		return { success: true, message: "系统初始化完成，请使用创建的账号登录" };
-	});
+	} catch (error) {
+		db.run(sql.raw("ROLLBACK"));
+		throw error;
+	}
 }

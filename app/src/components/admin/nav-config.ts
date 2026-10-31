@@ -8,11 +8,8 @@ import {
 	AuditOutlined,
 	BarChartOutlined,
 	BookOutlined,
-	CloudUploadOutlined,
 	ClusterOutlined,
 	DashboardOutlined,
-	ExclamationCircleOutlined,
-	ExperimentOutlined,
 	FileSearchOutlined,
 	FileTextOutlined,
 	FolderOpenOutlined,
@@ -20,15 +17,11 @@ import {
 	HistoryOutlined,
 	IdcardOutlined,
 	LineChartOutlined,
-	MessageOutlined,
 	MonitorOutlined,
-	ReadOutlined,
-	RobotOutlined,
 	SettingOutlined,
 	StockOutlined,
 	TableOutlined,
 	TeamOutlined,
-	TranslationOutlined,
 } from "@ant-design/icons";
 import type { ComponentType } from "react";
 
@@ -51,10 +44,6 @@ export const NAV_GROUPS: NavGroup[] = [
 	{
 		label: "概览",
 		items: [{ key: "/admin", label: "仪表盘", icon: DashboardOutlined }],
-	},
-	{
-		label: "业务示例",
-		items: [{ key: "/admin/news", label: "新闻管理", icon: ReadOutlined }],
 	},
 	{
 		label: "用户与权限",
@@ -93,17 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
 				label: "隧道设备",
 				icon: ClusterOutlined,
 			},
-			{
-				key: "/admin/ai-providers",
-				label: "AI 厂商管理",
-				icon: RobotOutlined,
-			},
 			{ key: "/admin/dicts", label: "字典管理", icon: BookOutlined },
-			{
-				key: "/admin/messages/manage",
-				label: "消息管理",
-				icon: MessageOutlined,
-			},
 			{
 				key: "/admin/system/monitor",
 				label: "系统监控",
@@ -115,11 +94,6 @@ export const NAV_GROUPS: NavGroup[] = [
 		label: "国际化",
 		items: [
 			{ key: "/admin/translations/ui", label: "UI 翻译", icon: GlobalOutlined },
-			{
-				key: "/admin/translations/content",
-				label: "实体翻译",
-				icon: TranslationOutlined,
-			},
 		],
 	},
 	{
@@ -157,38 +131,6 @@ export const NAV_GROUPS: NavGroup[] = [
 				key: "/admin/track/property-meta",
 				label: "元属性",
 				icon: StockOutlined,
-			},
-		],
-	},
-	{
-		label: "测试页",
-		defaultCollapsed: true,
-		items: [
-			{
-				key: "/admin/demo/editor",
-				label: "编辑器演示",
-				icon: ExperimentOutlined,
-			},
-			{ key: "/admin/demo/ai", label: "AI 测试", icon: RobotOutlined },
-			{
-				key: "/admin/demo/ai-rich-editor",
-				label: "AI 富编辑器演示",
-				icon: ExperimentOutlined,
-			},
-			{
-				key: "/admin/demo/pro-table",
-				label: "ProTable 演示",
-				icon: TableOutlined,
-			},
-			{
-				key: "/admin/demo/upload",
-				label: "上传组件演示",
-				icon: CloudUploadOutlined,
-			},
-			{
-				key: "/admin/demo/error-handling",
-				label: "SFn 错误处理示例",
-				icon: ExclamationCircleOutlined,
 			},
 		],
 	},

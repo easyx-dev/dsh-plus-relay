@@ -2,7 +2,7 @@
 name: derive-project
 description: >
   基于 fsdx-web 模板派生新项目的完整更名指南。当需要以本项目为模板创建
-  新业务系统、执行项目更名、处理命名面（包名/运行标识/部署/品牌/文档）时触发。
+  新业务系统执行项目更名、处理命名面（包名/运行标识/部署/品牌/文档）时触发。
   与 upstream-sync 配合使用，保证衍生项目可持续吸收上游基建变更。
   背景模型见 docs/project-ecosystem.md。
 ---
@@ -44,7 +44,7 @@ description: >
 
 ### Step 1：A 包名面
 
-1. 改根 `package.json` 与各包（`app/`、`packages/lib`、`packages/ui-ssr`、`packages/ui-spa`）的 `name`；
+1. 改根 `package.json` 与各包（`app/`、`packages/lib`、`packages/ui-spa`）的 `name`；
 2. 全局搜索替换 `@fsdx/` → `@{包名前缀}/`（跳过 `node_modules`、`.git`、`pnpm-lock.yaml`、`docs/archive`）；
 3. `pnpm install` 再生 `pnpm-lock.yaml`；
 4. 检查 `tsconfig*.json`、`vite.config.ts`、`biome.json` 中是否引用旧包名。

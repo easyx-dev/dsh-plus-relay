@@ -5,7 +5,7 @@
 > 引用关系：← 被 README 引用；→ 引用 database-design / cache-system / auth-permission-model / deployment-ops / event-tracking / i18n（均只引用不复制）
 > 更新触发：目录分层、基础设施（缓存/埋点/审计/请求上下文）、路由体系变更时
 
-基于 TanStack Start 的全栈开发工程基座，内置 RBAC 认证、事件埋点、操作审计、国际化等基础设施，并附 news（新闻）业务示例。
+公网侧 relay：基于 TanStack Start 构建，内置 RBAC 认证、事件埋点、操作审计、国际化等基础设施，并承载把内网 DSH 转发到浏览器的隧道链路。
 
 > 除特别说明外，文件路径均相对 `app/` 目录（单仓库多包，业务代码在 `app/`，库包在 `packages/`）。
 
@@ -15,8 +15,8 @@
 ┌─────────────────────────────────────────────────────────────────────┐
 │                          浏览器                                     │
 │      ┌──────────────────┐      ┌──────────────────────────┐        │
-│      │   /admin/* (SPA)  │      │    /* (SSR 前台)          │        │
-│      │   管理端 (antd)    │      │   客户端 (shadcn/ui)      │        │
+│      │   /admin/*        │      │    /* (客户端门户)        │        │
+│      │   管理端 (antd)    │      │   门户 (antd + Tailwind)  │        │
 │      └────────┬─────────┘      └───────────┬──────────────┘        │
 └───────────────┼────────────────────────────┼────────────────────────┘
                 │                            │
@@ -59,7 +59,7 @@
 │  └────────────────────────┬──────────────────────────────────┘    │
 │                           │                                        │
 │  ┌────────────────────────▼──────────────────────────────────┐    │
-│  │               PostgreSQL (Drizzle ORM)                    │    │
+│  │               SQLite 文件 (Drizzle ORM)                    │    │
 │  │   表清单见 database-design（以 src/db/schema/ 为准）               │    │
 │  │   缓存实例见 cache-system（以 cache skill 清单为准）                  │    │
 │  └───────────────────────────────────────────────────────────┘    │
@@ -70,15 +70,17 @@
 
 ### 1. 双端同构架构
 
-同一套 TanStack Start 服务同时承载**管理端 SPA** 和**客户端 SSR 前台**：
+同一套 TanStack Start 服务同时承载**管理端**与**客户端门户**：
 
-| 维度 | 管理端 (`/admin/*`) | 客户端前台 (`/*`) |
+| 维度 | 管理端 (`/admin/*`) | 客户端门户 (`/*`) |
 |------|---------------------|-------------------|
-| 渲染模式 | SPA (`ssr: false`) | SSR |
-| UI 组件库 | Ant Design 6 | shadcn/ui + Tailwind |
+| 渲染模式 | 页面客户端渲染（根外壳仍 SSR 输出骨架） | 同左 |
+| UI 组件库 | Ant Design 6 | Ant Design 6（+ Tailwind 做布局与令牌类） |
 | 认证方式 | `adminPermGuard` 中间件 | `beforeLoad` 调用 `getCurrentClientSFn` |
-| Cookie | `admin_token` | `client_token` |
-| 错误通知 | antd `message.error` | sonner `toast.error` |
+| Cookie | `admin_token` | 登录态存 localStorage（`Authorization: Bearer`），隧道跳用设备凭据 Cookie |
+| 错误通知 | antd `message.error`（经 `@fsdx/ui-spa/antd-static`） | 同左 |
+
+> antd 是运行时 cssinjs，而 TanStack Start 未提供服务端样式注入钩子，因此页面统一在浏览器渲染；隧道流量走 Nitro 中间件，不经过 TanStack。
 
 ### 2. 服务层与路由层分离（SFn 就近路由）
 
@@ -97,7 +99,7 @@ src/routes/**/-mods/          # 路由层：UI 组件 + 就近的 SFn
 ```
 
 - `.server.ts` 中的函数**禁止**以 `SFn` 为后缀；`.functions.ts` 中的 `createServerFn`**必须**以 `SFn` 为后缀
-- **SFn 就近路由**：RPC 边界随消费页面放入路由 `-mods/`，跨端实体 SFn 各拆到所属端路由；仅无页面消费的跨端共享 SFn（auth / captcha / track SDK / message / dict 选项 / 客户端可见配置 / 初始化状态 / 文件上传列表）留在 `services/<module>/`
+- **SFn 就近路由**：RPC 边界随消费页面放入路由 `-mods/`，跨端实体 SFn 各拆到所属端路由；仅无页面消费的跨端共享 SFn（auth / captcha / track SDK / dict 选项 / 客户端可见配置 / 初始化状态 / 文件上传列表）留在 `services/<module>/`
 - 被服务层 `z.infer` 派生或跨端复用的 schema 必须收 `services`；纯路由局部 schema 可随 SFn 留路由
 - 路由文件与组件**禁止**直接 import `.server.ts`，一律经 SFn 调用
 
@@ -106,15 +108,15 @@ src/routes/**/-mods/          # 路由层：UI 组件 + 就近的 SFn
 ### 3. 路由分层
 
 ```
-__root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRootDocument / SSRRootDocument
-├── 前台（SSR）               # / · /about · /messages · /login · /register · /forgot-password · /news(/news/$slug)
+__root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRootDocument / ClientRootDocument
+├── 客户端门户                # / · /devices · /bind · /login · /register · /forgot-password
 ├── /file/r/$id               # 文件读取路由（公共访问 + 同源校验，inline 预览/打开）
 ├── /api/metrics              # Prometheus 指标端点（Server Route handler，无鉴权）
-└── admin.tsx                 # 管理端 SPA 根（SSR=false）；admin/login · admin/init · admin/forgot-password 无布局外壳
+└── admin.tsx                 # 管理端根；admin/login · admin/init · admin/forgot-password 无布局外壳
     └── admin/_admin.tsx      # 管理端鉴权布局（beforeLoad + SSR=false）
         ├── 仪表盘 / 用户（admins · clients）/ 角色（admin-roles · client-roles）
-        ├── news（业务示例）/ dicts · config · files · file-explorer · logs · operation-logs
-        └── ai-providers · translations · track · messages · system（系统监控）· demo（基建能力）
+        ├── tunnel（隧道设备）· dicts · config · files · file-explorer · logs · operation-logs
+        └── translations（UI 翻译）· track · system（系统监控）
 ```
 
 路由目录组织约定（`-mods/` companion 收纳、单页 vs 子路由决策矩阵、页面本体必须是路由文件、首页不目录化等）详见 [AGENTS.md](../AGENTS.md)；完整路由树以 `src/routes/` 目录（`src/routeTree.gen.ts`）为准。
@@ -187,19 +189,18 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 
 ## 目录职责
 
-目录层级与各目录职责见 [AGENTS.md「工程结构」](../AGENTS.md)（唯一目录树）与「包边界约定」章节；跨目录依赖遵循 [AGENTS.md「Server Function 依赖方向」](../AGENTS.md) 硬规则（`routes → services → (lib 基础库) → db`），缓存实例归属与可导入方约束见「内存缓存约定」。包级导出清单与集成约束见各子包 README（[lib](../packages/lib/README.md) / [ui-ssr](../packages/ui-ssr/README.md) / [ui-spa](../packages/ui-spa/README.md)）；AI 富文本（`@easyx/ai-rich-editor`）与图片处理（`@easyx/image-toolkit`）为外部 npm 包，约束见各自 npm 包 README。
+目录层级与各目录职责见 [AGENTS.md「工程结构」](../AGENTS.md)（唯一目录树）与「包边界约定」章节；跨目录依赖遵循 [AGENTS.md「Server Function 依赖方向」](../AGENTS.md) 硬规则（`routes → services → (lib 基础库) → db`），缓存实例归属与可导入方约束见「内存缓存约定」。包级导出清单与集成约束见各子包 README（[lib](../packages/lib/README.md) / [ui-spa](../packages/ui-spa/README.md)）；`@easyx/image-toolkit` 仅以服务端根入口用于上传时的魔数嗅探（图片编辑已移除）。
 
 ## 相关文档
 
 | 文档 | 说明 |
 |------|------|
 | [@fsdx/lib README](../packages/lib/README.md) | @fsdx/lib 导出清单与边界 |
-| [@fsdx/ui-ssr README](../packages/ui-ssr/README.md) | @fsdx/ui-ssr 组件清单与集成约定 |
 | [@fsdx/ui-spa README](../packages/ui-spa/README.md) | @fsdx/ui-spa 组件清单与集成约定 |
 | [认证与权限](auth-permission-model.md) | 双用户体系、RBAC、JWT、中间件链路 |
 | [数据库设计](database-design.md) | 表清单、ER 图、列命名约定、约束汇总 |
 | [缓存体系](cache-system.md) | MemoryCache 与缓存实例 |
-| [国际化](i18n.md) | 两层翻译模型、语言检测链路、缓存与写路径 |
+| [国际化](i18n.md) | UI 翻译模型、语言检测链路、缓存与写路径 |
 | [事件埋点](event-tracking.md) | 埋点链路与预置元数据 |
 | [部署运维](deployment-ops.md) | 启动流程、定时任务、日志、部署 |
 

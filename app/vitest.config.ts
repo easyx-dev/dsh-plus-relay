@@ -13,7 +13,7 @@ export default defineConfig({
 	test: {
 		include: ["src/**/*.test.{ts,tsx}"],
 		env: {
-			DATABASE_URL: "postgres://test:test@localhost:5432/testdb",
+			DATABASE_URL: ":memory:",
 		},
 		// 列工厂等测试经组件桶间接引入编辑器依赖（内部含 CSS 子路径导入），
 		// 需交由 Vite 转换，不能按 Node 外部依赖直载

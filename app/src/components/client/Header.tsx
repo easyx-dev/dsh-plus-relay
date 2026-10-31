@@ -1,14 +1,18 @@
 /**
- * 前台公共 Header（SSR 端 shadcn/ui，移动优先）
+ * 前台公共 Header（antd，移动优先）
  * 集成国际化：语言切换按钮，中文作为翻译 key
  * 根据客户端登录状态显示用户名/退出或登录链接
  */
 
-import { ThemeToggle } from "@fsdx/ui-ssr/theme";
-import { Button } from "@fsdx/ui-ssr/ui";
+import {
+	DownOutlined,
+	LogoutOutlined,
+	MenuOutlined,
+	UserOutlined,
+} from "@ant-design/icons";
+import { ThemeToggle } from "@fsdx/ui-spa/theme";
 import { ClientOnly, Link } from "@tanstack/react-router";
-import { Bell, LogOut, Menu, User, X } from "lucide-react";
-import { useState } from "react";
+import { Button, Dropdown, type MenuProps } from "antd";
 import { ClientLogo, useClientAuth } from "#/components/client";
 import { useGlobalStore, useTranslation } from "#/components/providers";
 import { track } from "#/services/track/track";
@@ -19,33 +23,47 @@ import {
 } from "#/shared-services/i18n/i18n.types";
 import { CLIENT_THEME } from "#/theme/themes";
 
+/** 导航项：路径用字面量联合，便于路由类型校验 */
+const NAV_LINKS = [
+	{ to: "/", label: "首页" },
+	{ to: "/devices", label: "我的设备" },
+] as const;
+
 export function Header() {
-	const [mobileOpen, setMobileOpen] = useState(false);
 	const { t, locale } = useTranslation();
 	const { user, logout } = useClientAuth();
 	const { systemConfig } = useGlobalStore();
 	const siteName = systemConfig?.site_name || "FSDX";
 
-	const NAV_LINKS = [
-		{ to: "/", label: t("首页") },
-		{ to: "/news", label: t("新闻") },
-		{ to: "/about", label: t("关于") },
-		{ to: "/demo/error-handling", label: t("示例") },
-	] as const;
-
 	const handleLogout = async () => {
 		track("Logout", {});
 		await logout();
-		setMobileOpen(false);
 	};
+
+	/** 语言切换：``cookieStore`` 由 requestMiddleware 写入，切换后整页重载生效 */
+	const switchLocale = async () => {
+		const stored = await cookieStore.get(LOCALE_COOKIE);
+		const next =
+			SUPPORTED_LOCALES.find((candidate) => candidate !== stored?.value) ??
+			DEFAULT_LOCALE;
+		await cookieStore.set(LOCALE_COOKIE, next);
+		window.location.reload();
+	};
+
+	const userMenu: MenuProps["items"] = user
+		? [
+				{ key: "name", label: user.username, disabled: true },
+				{ type: "divider" },
+				{ key: "logout", label: t("退出登录"), icon: <LogoutOutlined /> },
+			]
+		: undefined;
 
 	return (
 		<header
 			data-testid="site-header"
 			className="sticky top-0 z-50 border-b border-border bg-background/80 px-4 backdrop-blur-lg"
 		>
-			<nav className="mx-auto flex max-w-5xl items-center py-3">
-				{/* Logo（左栏等宽，内容靠左） */}
+			<nav className="mx-auto flex max-w-5xl items-center gap-2 py-3">
 				<div className="flex min-w-0 flex-1 items-center">
 					<Link
 						to="/"
@@ -58,127 +76,60 @@ export function Header() {
 					</Link>
 				</div>
 
-				{/* 桌面端导航 */}
-				<div className="hidden items-center gap-1 text-sm font-medium sm:flex sm:gap-4">
+				<div className="hidden items-center gap-1 sm:flex">
 					{NAV_LINKS.map((link) => (
-						<Link
-							key={link.to}
-							to={link.to}
-							className="rounded-md px-2 py-1 text-muted-foreground transition-colors hover:text-foreground sm:px-3"
-							activeProps={{ className: "text-foreground bg-accent" }}
-						>
-							{link.label}
+						<Link key={link.to} to={link.to}>
+							<Button type="text">{t(link.label)}</Button>
 						</Link>
 					))}
 				</div>
 
-				{/* 右侧操作区（右栏等宽，内容靠右） */}
 				<div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
-					{/* 语言切换按钮 */}
 					<ClientOnly>
 						<Button
-							variant="ghost"
-							size="sm"
-							onClick={async () => {
-								const l = await cookieStore.get(LOCALE_COOKIE);
-								const next =
-									SUPPORTED_LOCALES.find((x) => x !== l?.value) ??
-									DEFAULT_LOCALE;
-								await cookieStore.set(LOCALE_COOKIE, next);
-								window.location.reload();
-							}}
+							size="small"
+							onClick={() => void switchLocale()}
 							title={t("切换语言")}
-							className="text-xs uppercase"
 						>
 							{locale === "zh" ? "EN" : "中文"}
 						</Button>
 					</ClientOnly>
-					{/* 桌面端用户区 */}
+
 					{user ? (
-						<div className="hidden items-center gap-2 sm:flex">
-							<Link
-								to="/messages"
-								className="relative flex h-8 items-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								aria-label={t("消息中心")}
-							>
-								<Bell className="h-4 w-4" />
-							</Link>
-							<span className="flex items-center gap-1 text-sm text-muted-foreground">
-								<User className="h-4 w-4" />
+						<Dropdown
+							menu={{
+								items: userMenu,
+								onClick: ({ key }) => {
+									if (key === "logout") void handleLogout();
+								},
+							}}
+						>
+							<Button icon={<UserOutlined />}>
 								{user.username}
-							</span>
-							<Button
-								variant="ghost"
-								size="sm"
-								onClick={handleLogout}
-								aria-label={t("退出登录")}
-							>
-								<LogOut className="h-4 w-4" />
+								<DownOutlined />
 							</Button>
-						</div>
+						</Dropdown>
 					) : (
-						<Link to="/login" className="hidden sm:block">
-							<Button variant="ghost" size="sm">
-								{t("登录")}
-							</Button>
+						<Link to="/login">
+							<Button type="text">{t("登录")}</Button>
 						</Link>
 					)}
+
 					<ThemeToggle preset={CLIENT_THEME} />
-					{/* 移动端菜单按钮 */}
-					<Button
-						variant="ghost"
-						size="icon"
+
+					<Dropdown
+						menu={{
+							items: NAV_LINKS.map((link) => ({
+								key: link.to,
+								label: <Link to={link.to}>{t(link.label)}</Link>,
+							})),
+						}}
 						className="sm:hidden"
-						onClick={() => setMobileOpen(!mobileOpen)}
-						aria-label="切换菜单"
 					>
-						{mobileOpen ? <X /> : <Menu />}
-					</Button>
+						<Button type="text" icon={<MenuOutlined />} aria-label="切换菜单" />
+					</Dropdown>
 				</div>
 			</nav>
-
-			{/* 移动端下拉菜单 */}
-			{mobileOpen && (
-				<div className="border-t border-border pb-3 pt-2 sm:hidden">
-					{NAV_LINKS.map((link) => (
-						<Link
-							key={link.to}
-							to={link.to}
-							className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-							activeProps={{ className: "bg-accent text-foreground" }}
-							onClick={() => setMobileOpen(false)}
-						>
-							{link.label}
-						</Link>
-					))}
-					<div className="mt-1 border-t border-border pt-1">
-						{user ? (
-							<>
-								<div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-									<User className="h-4 w-4" />
-									{user.username}
-								</div>
-								<button
-									type="button"
-									className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-									onClick={handleLogout}
-								>
-									<LogOut className="h-4 w-4" />
-									{t("退出登录")}
-								</button>
-							</>
-						) : (
-							<Link
-								to="/login"
-								className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								onClick={() => setMobileOpen(false)}
-							>
-								{t("登录")}
-							</Link>
-						)}
-					</div>
-				</div>
-			)}
 		</header>
 	);
 }

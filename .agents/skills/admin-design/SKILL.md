@@ -160,7 +160,7 @@ const list = useListQuery<NewsRecord, NewsFilters>({
 ### 3.4 操作列
 
 - 一律用 `TableOperate` 容器；可用子组件 `Edit` / `Delete` / `Link` / **`More`** / `Custom`
-- **项数 ≤ 4**；高频动作外置（下载 / 删除），元数据类编辑（标签 / 编辑图片 / 翻译）收进 `TableOperate.More`。**确需 5 项全平铺**（如文件管理页：下载 / 标签 / 预览 / 编辑图片 / 删除）时，代价是操作列按 5 项文案实算宽（420），须**先裁掉低价值列腾出宽度**（该页裁「文件 ID」列并把 ID 移入行展开面板的 `DetailGrid`），不得压缩其它列凑数
+- **项数 ≤ 4**；高频动作外置（下载 / 删除），元数据类编辑（标签 / 翻译）收进 `TableOperate.More`。**确需 4 项全平铺**（如文件管理页：下载 / 标签 / 预览 / 删除）时，须**先裁掉低价值列腾出宽度**（该页裁「文件 ID」列并把 ID 移入行展开面板的 `DetailGrid`），不得压缩其它列凑数
 - **宽度用 `actionsWidth("编辑", "删除")` 按文案实算**（每项 `16 图标 + 4 间距 + 文案 + 16 内边距`，项间 8，单元格 32，向上取到 10 的整数倍）：1 项 100 / 2 项短文案 170 / 3 项短文案 240 / 3 项含四字文案 270 / 4 项 320。写死数值会与文案脱节——历史上 160 / 260 都差 8px 导致按钮溢出
 - **默认 `elastic: true`**：操作列是余宽的去处（见 3.1），它声明的宽度即「出现横向滚动时的按钮所需宽」；若页面把弹性让给了长文本主列，操作列则照常声明该宽度并保持 `fixed: "right"`（固定列无宽度会被压扁、把按钮挤出列外）
 - `TableOperate.Delete` 内置 `Popconfirm`（文案 `确定删除{recordName}？`），**不自行吞错**：`onConfirm` 交调用方 `sfnUnwrap` / `callSfn`
@@ -239,7 +239,7 @@ const list = useListQuery<NewsRecord, NewsFilters>({
 ### 4.2 弹窗与抽屉规范
 
 - **宽度只取档位**：Modal `FORM_MODAL_WIDTH` = `sm 420 / base 520 / wide 640`；Drawer `FORM_DRAWER_WIDTH` = `base 640 / wide 760 / full "60%"`
-- **表单类新建 / 编辑一律走 `AdminFormModal` / `AdminFormDrawer`**；非表单的工具类弹窗（图片预览、图片编辑器、重命名 / 新建目录这类单字段提示、标签编辑）可以直接用 antd `Modal`，但需自带 `destroyOnHidden` 与明确的 `width`（单个字段的小弹窗取 `base 520`；图片 / 文本预览这类需要大面积的可按视口相对给值，如 `min(1280px, 92vw)` / `75%`）
+- **表单类新建 / 编辑一律走 `AdminFormModal` / `AdminFormDrawer`**；非表单的工具类弹窗（图片预览、重命名 / 新建目录这类单字段提示、标签编辑）可以直接用 antd `Modal`，但需自带 `destroyOnHidden` 与明确的 `width`（单个字段的小弹窗取 `base 520`；图片 / 文本预览这类需要大面积的可按视口相对给值，如 `min(1280px, 92vw)` / `75%`）
 - 标题统一 `新建X` / `编辑X`（容器按 `entityName` + `id` 自动生成；标题不能用该模式时用 `title` 显式覆盖，如「重置密码 — admin」）
 - 底部主按钮：传 `formId` 时容器以 `htmlType="submit" form={formId}` 触发该表单提交（表单侧配合 `formId` / `hideActions` / `onSubmittingChange`）；或传 `onOk` 交调用方提交
 - 固定 `destroyOnHidden`：隐藏即卸载，避免校验态残留与 `display:none` 容器内组件拿到 0 尺寸

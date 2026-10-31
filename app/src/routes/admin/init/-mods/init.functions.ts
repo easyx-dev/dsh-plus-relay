@@ -18,9 +18,6 @@ export const initSchema = z
 		smtpUser: z.string().optional(),
 		smtpPass: z.string().optional(),
 		smtpFrom: z.string().optional(),
-		aiBaseUrl: z.string().optional(),
-		aiApiKey: z.string().optional(),
-		aiModel: z.string().optional(),
 		smsProvider: z.string().optional(),
 		smsAccessKeyId: z.string().optional(),
 		smsAccessKeySecret: z.string().optional(),
@@ -43,7 +40,6 @@ export function buildInitData(data: InitInput): InitData {
 		data.smtpPass ||
 		data.smtpFrom
 	);
-	const aiProvided = !!(data.aiBaseUrl || data.aiApiKey || data.aiModel);
 	const smsProvided = !!(
 		data.smsProvider ||
 		data.smsAccessKeyId ||
@@ -67,13 +63,6 @@ export function buildInitData(data: InitInput): InitData {
 					user: data.smtpUser,
 					pass: data.smtpPass,
 					from: data.smtpFrom,
-				}
-			: undefined,
-		ai: aiProvided
-			? {
-					baseUrl: data.aiBaseUrl,
-					apiKey: data.aiApiKey,
-					model: data.aiModel,
 				}
 			: undefined,
 		sms: smsProvided

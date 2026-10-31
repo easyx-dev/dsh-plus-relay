@@ -26,7 +26,7 @@ description: >
 □ 是否需要富文本编辑器？              □ 是  □ 否
 ```
 
-**参考实现**：`src/routes/admin/_admin/news/` —— 完整的 CRUD 模块，对照参考。
+**参考实现**：`src/routes/admin/_admin/tunnel/` —— 完整的 CRUD 模块，对照参考。
 
 ## 文件生成清单
 
@@ -46,7 +46,7 @@ description: >
 | 10 | `src/services/<module-name>/__tests__/<module-name>.test.ts` | 服务层测试 | [test-writing](../test-writing/SKILL.md) |
 | 11 | 路由目录 `__tests__/`（schema 就近测试） | 追加 Schema 测试 | [test-writing](../test-writing/SKILL.md) |
 
-> 服务层（schemas/server）统一收在 `src/services/<module-name>/`，SFn 就近放路由 `-mods/`（import services 的 schema/server），`-mods/` 同时放 UI 组件（Columns / Form）。**不创建 `create.tsx` / `$id/edit.tsx`**：新建 / 编辑统一在列表页内 `AdminFormDrawer` 完成。参考实现：`src/services/news/` + `src/routes/admin/_admin/news/`。
+> 服务层（schemas/server）统一收在 `src/services/<module-name>/`，SFn 就近放路由 `-mods/`（import services 的 schema/server），`-mods/` 同时放 UI 组件（Columns / Form）。**不创建 `create.tsx` / `$id/edit.tsx`**：新建 / 编辑统一在列表页内 `AdminFormDrawer` 完成。参考实现：`src/services/tunnel/` + `src/routes/admin/_admin/tunnel/`。
 
 ---
 
@@ -1139,23 +1139,23 @@ const [submitting, setSubmitting] = useState(false);
 
 ## 参考实现
 
-完整参考：`src/services/news/` + `src/routes/admin/_admin/news/`
+完整参考：`src/services/tunnel/` + `src/routes/admin/_admin/tunnel/`
 
 ```
-src/services/news/
-├── news.schemas.ts      # Zod Schema（单一来源；newsListSchema 以 listSchema 为基座）
-├── news.server.ts       # 服务层（CRUD / 导入导出 / 单字段更新）
+src/services/tunnel/
+├── tunnel-device.schemas.ts      # Zod Schema（单一来源；tunnelListSchema 以 listSchema 为基座）
+├── tunnel-device.server.ts       # 服务层（CRUD / 导入导出 / 单字段更新）
 └── __tests__/
 
-src/routes/admin/_admin/news/
+src/routes/admin/_admin/tunnel/
 ├── index.tsx               # 列表页（骨架 + 查询状态 + 筛选 + 导出；新建/编辑在页内抽屉完成）
 └── -mods/
-    ├── news.functions.ts   # SFn 包装器（list / 增删改 / 单字段更新）
-    ├── newsColumns.tsx     # 表格列工厂（含操作列）
+    ├── tunnel.functions.ts   # SFn 包装器（list / 增删改 / 单字段更新）
+    ├── tunnelColumns.tsx     # 表格列工厂（含操作列）
     └── NewsForm.tsx        # antd Form 组件（抽屉承载）
 ```
 
-> `news` 已删除 `create.tsx` 与 `$id/edit.tsx`，新建 / 编辑改在 `index.tsx` 内抽屉完成。
+> `tunnel` 已删除 `create.tsx` 与 `$id/edit.tsx`，新建 / 编辑改在 `index.tsx` 内抽屉完成。
 
 ## 相关 Skill 总览
 

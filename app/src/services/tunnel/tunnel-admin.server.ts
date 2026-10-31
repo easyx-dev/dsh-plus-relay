@@ -9,9 +9,9 @@
  * 经过权限校验。
  */
 
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or } from "drizzle-orm";
 import { db } from "#/db/index";
-import { type TunnelDevice, tunnelDevice } from "#/db/schema";
+import { clientUser, type TunnelDevice, tunnelDevice } from "#/db/schema";
 import {
 	buildSortClause,
 	executePaginatedQuery,
@@ -32,7 +32,7 @@ export interface TunnelDeviceListParams {
 	readonly sortOrder?: SortOrder | undefined;
 }
 
-/** 列表行：数据库字段 + 在线状态。 */
+/** 列表行：数据库字段 + 在线状态 + 归属用户名。 */
 export interface TunnelDeviceRow extends TunnelDevice {
 	/** 该设备当前是否有在线隧道。 */
 	readonly online: boolean;
@@ -40,17 +40,60 @@ export interface TunnelDeviceRow extends TunnelDevice {
 	readonly connectedAt: number | null;
 	/** 在线隧道的来源地址。 */
 	readonly connectedFrom: string | null;
+	/** 设备归属的客户端用户名；无主设备为 null。 */
+	readonly ownerUsername: string | null;
 }
 
 /** 把设备记录与在线状态合并成列表行。 */
-function withPresence(device: TunnelDevice): TunnelDeviceRow {
+function withPresence(
+	device: TunnelDevice,
+	ownerNames: Map<string, string>,
+): TunnelDeviceRow {
 	const tunnel = tunnelRegistry().findByDevice(device.id);
 	return {
 		...device,
 		online: tunnel !== undefined,
 		connectedAt: tunnel?.connectedAt ?? null,
 		connectedFrom: tunnel?.remoteAddress ?? null,
+		ownerUsername:
+			device.ownerUserId === null
+				? null
+				: (ownerNames.get(device.ownerUserId) ?? null),
 	};
+}
+
+/**
+ * 按用户 id 批量取用户名（一次查询，避免逐行查库）。
+ *
+ * @param ownerIds - 本页出现过的归属用户 id。
+ * @returns id → 用户名；已删除的用户也会被取出（设备仍要显示归属者）。
+ */
+async function getOwnerNameMap(
+	ownerIds: string[],
+): Promise<Map<string, string>> {
+	if (ownerIds.length === 0) return new Map();
+	const rows = await db
+		.select({ id: clientUser.id, username: clientUser.username })
+		.from(clientUser)
+		.where(inArray(clientUser.id, ownerIds));
+	return new Map(rows.map((row) => [row.id, row.username]));
+}
+
+/**
+ * 取「用户名匹配关键词」的用户 id 集合。
+ *
+ * 管理端搜索要能按归属人找设备（「某人绑了哪台机器」），而关键词同时匹配设备名，
+ * 因此这里返回 id 集合交给 `inArray` 参与 OR，而不是先查设备再过滤。
+ *
+ * @param keyword - 已 trim 的关键词。
+ * @returns 匹配的用户 id；无匹配时为空数组。
+ */
+async function findOwnerIdsByKeyword(keyword: string): Promise<string[]> {
+	const rows = await db
+		.select({ id: clientUser.id })
+		.from(clientUser)
+		.where(like(clientUser.username, `%${keyword}%`));
+	return rows.map((row) => row.id);
 }
 
 /**
@@ -73,14 +116,18 @@ export async function getTunnelDeviceList(
 	const offset = paginationOffset(page, pageSize);
 
 	const keywordTrimmed = keyword?.trim();
-	// 关键词匹配设备名或 authority：两者都是操作者用来找设备的线索。
-	const keywordCondition =
-		keywordTrimmed === undefined || keywordTrimmed === ""
-			? undefined
-			: or(
-					ilike(tunnelDevice.name, `%${keywordTrimmed}%`),
-					ilike(tunnelDevice.publicHost, `%${keywordTrimmed}%`),
-				);
+	// 关键词匹配设备名**或**归属用户名：管理端要看「谁绑了哪台机器」，
+	// 只按设备名搜会逼着操作员先记住设备名。
+	let keywordCondition: ReturnType<typeof or> | undefined;
+	if (keywordTrimmed !== undefined && keywordTrimmed !== "") {
+		const ownerIds = await findOwnerIdsByKeyword(keywordTrimmed);
+		keywordCondition = or(
+			like(tunnelDevice.name, `%${keywordTrimmed}%`),
+			ownerIds.length === 0
+				? undefined
+				: inArray(tunnelDevice.ownerUserId, ownerIds),
+		);
+	}
 
 	const where = and(
 		notDeleted(tunnelDevice.deletedAt),
@@ -91,7 +138,6 @@ export async function getTunnelDeviceList(
 	const sortClause = buildSortClause(
 		{
 			name: tunnelDevice.name,
-			publicHost: tunnelDevice.publicHost,
 			status: tunnelDevice.status,
 			lastSeenAt: tunnelDevice.lastSeenAt,
 			createdAt: tunnelDevice.createdAt,
@@ -115,7 +161,19 @@ export async function getTunnelDeviceList(
 		pageSize,
 	);
 
-	return { ...result, records: result.records.map(withPresence) };
+	const ownerIds = [
+		...new Set(
+			result.records
+				.map((record) => record.ownerUserId)
+				.filter((id): id is string => id !== null),
+		),
+	];
+	const ownerNames = await getOwnerNameMap(ownerIds);
+
+	return {
+		...result,
+		records: result.records.map((record) => withPresence(record, ownerNames)),
+	};
 }
 
 /** 在线隧道的摘要（供仪表盘/概览使用）。 */

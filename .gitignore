@@ -14,6 +14,9 @@ __unconfig*
 todos.json
 .tmp
 .data
+data
+# 运行时产物目录的常见误写（STORAGE_DIR 应写 .tmp，写成 tmp 时也不该进版本库）
+app/tmp
 .volumes
 
 # Playwright 输出

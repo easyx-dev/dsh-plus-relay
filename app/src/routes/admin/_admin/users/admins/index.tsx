@@ -4,8 +4,8 @@
  */
 import { PlusOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
+import { AutofillBlocker } from "@fsdx/ui-spa/form";
 import { ProTable, withDisabledReason } from "@fsdx/ui-spa/table";
-import { AutofillBlocker } from "@fsdx/ui-ssr/form";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button, Form, Input, Select } from "antd";
 import type { ChangeEvent } from "react";

@@ -7,6 +7,16 @@
  * 这正是「切断隧道是唯一止损手段」这一性质的自然体现
  * （见 dsh-plus/docs/04-风险与运维.md）。
  *
+ * ## 为什么按 deviceId 索引（而不是 authority）
+ *
+ * relay 单域名服务多台目标机，用**路径前缀** `/d/<deviceId>/` 区分设备。
+ * 设备 ID 是数据库主键（UUID），天然唯一，因此注册表只需要一张
+ * deviceId → 隧道的表：既不存在「两个 authority 争一台设备」，也不存在
+ * 「一台设备占多个 authority」。
+ *
+ * 早期实现按 Host（每设备一个域名）索引，那个模型已废弃：
+ * 它导致同一域名下**同时只能有一台设备在线**。
+ *
  * ## 为什么一个设备一条隧道
  *
  * 同一台机器重复连接（例如进程重启后旧连接尚未超时）时，保留最新的一条
@@ -18,7 +28,7 @@ import type { WebSocketPeer } from "./types.js";
 
 /** 一条活跃隧道。 */
 export interface LiveTunnel {
-	/** 设备主键（数据库中的 id）。 */
+	/** 设备主键（数据库中的 id）——也是 URL 里的 `/d/<id>/`。 */
 	readonly deviceId: string;
 	/** 设备名，仅用于日志与展示。 */
 	readonly deviceName: string;
@@ -30,8 +40,6 @@ export interface LiveTunnel {
 	readonly connectedAt: number;
 	/** 来源地址，用于审计。 */
 	readonly remoteAddress: string | undefined;
-	/** 该设备允许的公开 authority（例如 dev.example）。 */
-	readonly publicHost: string;
 }
 
 /** 注册结果，供调用方决定日志与审计。 */
@@ -43,8 +51,6 @@ export type AttachResult =
 class TunnelRegistry {
 	/** deviceId → 隧道。 */
 	private readonly byDevice = new Map<string, LiveTunnel>();
-	/** authority → deviceId，用于按 Host 路由浏览器请求。 */
-	private readonly byHost = new Map<string, string>();
 
 	/**
 	 * 登记一条新隧道。
@@ -55,28 +61,14 @@ class TunnelRegistry {
 	 * @returns 登记结果，含被替换的旧隧道（若有）。
 	 */
 	attach(tunnel: LiveTunnel): AttachResult {
-		const host = tunnel.publicHost.trim().toLowerCase();
-		if (host === "") {
-			return {
-				kind: "rejected",
-				reason: "device has no publicHost configured",
-			};
-		}
-
-		// 同一 authority 只能属于一个设备，否则浏览器请求的归属就是不确定的。
-		const existingForHost = this.byHost.get(host);
-		if (existingForHost !== undefined && existingForHost !== tunnel.deviceId) {
-			return {
-				kind: "rejected",
-				reason: `publicHost ${host} is already served by device ${existingForHost}`,
-			};
+		if (tunnel.deviceId === "") {
+			return { kind: "rejected", reason: "tunnel has no device id" };
 		}
 
 		const replaced = this.byDevice.get(tunnel.deviceId);
 		if (replaced !== undefined) this.detach(replaced.deviceId);
 
 		this.byDevice.set(tunnel.deviceId, tunnel);
-		this.byHost.set(host, tunnel.deviceId);
 		return { kind: "attached", replaced };
 	}
 
@@ -90,31 +82,14 @@ class TunnelRegistry {
 		const tunnel = this.byDevice.get(deviceId);
 		if (tunnel === undefined) return undefined;
 		this.byDevice.delete(deviceId);
-
-		const host = tunnel.publicHost.trim().toLowerCase();
-		// 只有当该 authority 仍指向这条隧道时才清理，避免误删新隧道的映射。
-		if (this.byHost.get(host) === deviceId) this.byHost.delete(host);
 		return tunnel;
 	}
 
 	/**
-	 * 按 authority 查找隧道。
-	 *
-	 * @param host - 请求的 Host 头（可含端口）。
-	 * @returns 匹配的隧道，或 undefined。
-	 */
-	findByHost(host: string): LiveTunnel | undefined {
-		const normalized = host.trim().toLowerCase();
-		// 带端口的 Host 也要能匹配到只登记了域名的设备。
-		const bare = normalized.includes(":")
-			? normalized.slice(0, normalized.indexOf(":"))
-			: normalized;
-		const deviceId = this.byHost.get(normalized) ?? this.byHost.get(bare);
-		return deviceId === undefined ? undefined : this.byDevice.get(deviceId);
-	}
-
-	/**
 	 * 按设备主键查找隧道。
+	 *
+	 * 这是浏览器请求进入隧道的**唯一**入口：`/d/<deviceId>/…` 里的 id
+	 * 直接就是这里的 key。
 	 *
 	 * @param deviceId - 设备主键。
 	 * @returns 匹配的隧道，或 undefined。
@@ -156,20 +131,19 @@ class TunnelRegistry {
 	/** 清空注册表（进程关闭时调用）。 */
 	clear(): void {
 		this.byDevice.clear();
-		this.byHost.clear();
 	}
 
 	/**
-	 * 该 authority 当前是否有在线隧道。
+	 * 该设备当前是否在线。
 	 *
-	 * 与 {@link findByHost} 等价，单独命名是为了让调用点的意图更清楚
+	 * 与 {@link findByDevice} 等价，单独命名是为了让调用点的意图更清楚
 	 * （「是否在线」而不是「取隧道」）。
 	 *
-	 * @param host - 请求的 Host 头。
+	 * @param deviceId - 设备主键。
 	 * @returns 是否在线。
 	 */
-	isHostOnline(host: string): boolean {
-		return this.findByHost(host) !== undefined;
+	isDeviceOnline(deviceId: string): boolean {
+		return this.byDevice.has(deviceId);
 	}
 }
 

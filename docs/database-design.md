@@ -19,8 +19,6 @@
 | `client_user` | UUID | `deleted_at` | 前台注册用户，`client_role_ids`（JSONB 角色数组） |
 | `admin_role` | UUID | `deleted_at` | 管理端 RBAC 角色，`permissions` 为 JSONB 字符串数组 |
 | `client_role` | UUID | `deleted_at` | 客户端 RBAC 角色，`permissions` 为 JSONB 字符串数组 |
-| `message` | UUID | `deleted_at` | 通用消息（站内信），`user_type` + `user_id` 定位接收用户（无外键） |
-| `news` | UUID | `deleted_at` | 新闻文章，`content` 为 TipTap JSON |
 | `dict` | UUID | `deleted_at` | 字典类型（`name` + `slug`） |
 | `dict_item` | UUID | `deleted_at` | 字典条目，`dict_slug` FK → dict.slug，唯一约束 `(dict_slug, value)` |
 
@@ -31,9 +29,7 @@
 | `file` | UUID | `deleted_at` | 文件元数据，`sha256` 索引支持秒传 |
 | `system_config` | UUID | `deleted_at` | 键值配置（`key` 唯一），含 SMTP/AI/站点设置 |
 | `ui_translation` | UUID | — | UI 固定文案翻译，唯一约束 `(locale, key)` |
-| `content_translation` | UUID | — | 实体字段翻译，唯一约束 `(entity_type, entity_id, field_name, locale)` |
 | `captcha_code` | UUID | — | 验证码记录（邮箱/SMS/图形） |
-| `user_config` | UUID | `deleted_at` | 通用用户配置（通知渠道等，jsonb `config`），`user_type` + `user_id` 定位用户，唯一约束 `(user_type, user_id)` |
 
 ### 埋点与审计表
 
@@ -69,7 +65,7 @@ erDiagram
         uuid id PK
         varchar name UK
         varchar slug UK
-        jsonb permissions "字符串数组，如 ['news:*','admin:view']"
+        jsonb permissions "字符串数组，如 ['tunnel:*','admin:view']"
         text description
         timestamp created_at
         timestamp updated_at
@@ -97,40 +93,6 @@ erDiagram
         varchar slug UK
         jsonb permissions "字符串数组，客户端权限码"
         text description
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
-    }
-
-    message {
-        uuid id PK
-        varchar user_type "admin/client"
-        uuid user_id "无外键"
-        varchar title
-        text content
-        varchar type "system/..."
-        varchar status "unread/read"
-        varchar related_link
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
-    }
-
-    news {
-        uuid id PK
-        varchar title
-        varchar slug UK
-        text description
-        text content "TipTap JSON"
-        text external_url
-        uuid cover_image_id FK
-        boolean is_published
-        timestamp published_at
-        boolean is_pinned
-        boolean is_recommended
-        int sort_order
-        uuid created_by_id FK
-        uuid updated_by_id FK
         timestamp created_at
         timestamp updated_at
         timestamp deleted_at
@@ -201,18 +163,6 @@ erDiagram
         timestamp updated_at
     }
 
-    content_translation {
-        uuid id PK
-        varchar entity_type "索引"
-        varchar entity_id "索引"
-        varchar field_name
-        varchar locale "索引"
-        text value
-        varchar value_type
-        timestamp created_at
-        timestamp updated_at
-    }
-
     track_event {
         uuid id PK
         timestamp time "索引"
@@ -268,21 +218,9 @@ erDiagram
         timestamp created_at
     }
 
-    user_config {
-        uuid id PK
-        uuid user_id "无外键"
-        varchar user_type "admin/client"
-        jsonb config "用户配置，如 notify_channels"
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
-    }
-
     admin_role ||..o{ admin_user : "admin_role_ids (jsonb 数组，无外键)"
     client_role ||..o{ client_user : "client_role_ids (jsonb 数组，无外键)"
     dict ||--o{ dict_item : "dict_slug FK (CASCADE)"
-    file ||--o{ news : "cover_image_id FK"
-    admin_user ||--o{ news : "created_by_id / updated_by_id FK"
 ```
 
 ---
@@ -320,34 +258,28 @@ erDiagram
 | `client_user` | `username`, `email` | 普通唯一 |
 | `admin_role` | `slug` | 普通唯一 |
 | `client_role` | `slug` | 普通唯一 |
-| `news` | `slug` | 普通唯一 |
 | `dict` | `slug` | 普通唯一 |
 | `dict_item` | `(dict_slug, value)` | 复合唯一 |
 | `system_config` | `key` | 普通唯一 |
 | `ui_translation` | `(locale, key)` | 复合唯一 |
-| `content_translation` | `(entity_type, entity_id, field_name, locale)` | 复合唯一 |
-| `user_config` | `(user_type, user_id)` | 复合唯一 |
 
 ### 软删除策略
 
 以下表使用 `deleted_at` 软删除：
-`admin_user`、`client_user`、`admin_role`、`client_role`、`user_config`、`message`、`news`、`dict`、`dict_item`、`file`、`system_config`
+`admin_user`、`client_user`、`admin_role`、`client_role`、`dict`、`dict_item`、`file`、`system_config`
 
 查询时通过 `notDeleted(col)` 工具函数过滤（`isNull(deleted_at)`）。
 
 以下表不设软删除（写入后不可删除或仅逻辑删除）：
-`track_event`、`track_event_meta`、`track_property_meta`、`operation_log`、`captcha_code`、`ui_translation`、`content_translation`
+`track_event`、`track_event_meta`、`track_property_meta`、`operation_log`、`captcha_code`、`ui_translation`
 
 ### 外键关系
 
 | 子表 | 列 | 父表 | CASCADE |
 |------|----|------|---------|
-| `news` | `cover_image_id` | `file.id` | 否 |
-| `news` | `created_by_id` | `admin_user.id` | 否 |
-| `news` | `updated_by_id` | `admin_user.id` | 否 |
 | `dict_item` | `dict_slug` | `dict.slug` | 仅 UPDATE |
 
-> 用户与角色的关联**无外键**：`admin_user.admin_role_ids` / `client_user.client_role_ids` 为 JSONB 角色 id 数组（多角色，角色被删时数组遗留失效 id，查询时按 id 过滤）。`message`、`user_config` 与 `operation_log` 的接收者/操作者列同样无外键（`userId`、`operatorId`、`user_id` 指向不同类型用户），避免跨表约束。
+> 用户与角色的关联**无外键**：`admin_user.admin_role_ids` / `client_user.client_role_ids` 为 JSONB 角色 id 数组（多角色，角色被删时数组遗留失效 id，查询时按 id 过滤）。`operation_log` 的操作者列同样无外键（`operatorId` 指向不同类型用户），避免跨表约束。
 
 ---
 

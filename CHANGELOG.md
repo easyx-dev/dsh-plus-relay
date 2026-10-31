@@ -4,7 +4,48 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- ⚠️ **relay 自己占根，删除 `/dsh_relay` basepath 与 `RELAY_ADMIN_BASE`**：设备流量本来就只在 `/d/<设备ID>/`，relay 的页面与端点不再需要退让到前缀下。
+  - 入口变化：管理端 `/dsh_relay/admin` → `/admin`，客户端门户 `/dsh_relay` → `/`，Prometheus 抓取地址 `/dsh_relay/api/metrics` → `/api/metrics`；`/health` 不变。
+  - 旧链接兼容：`/dsh_relay/**` 由隧道中间件 301（GET/HEAD）/308（其它方法）跳到去掉前缀的新地址，保留一个版本后与 `LEGACY_ADMIN_BASE` 一起删除。
+  - 插件 HTTP 端点迁到 TanStack Start Server Route（`src/routes/api/tunnel/bind/{start,poll}.tsx`）：`POST` 行为与响应体不变，非 POST 仍回 405。
+
+- ⚠️ **删除「签发设备注册码」通道，设备接入只剩客户端账号授权**：管理端不再签发任何注册码，设备由客户端用户在自己账号下自助绑定。
+  - **删除端点**：`POST /api/tunnel/enroll` 及其在 `RELAY_OWNED_PATHS` 中的豁免（请求现在会 302 落回 relay 入口）。
+  - **删除服务**：`issueEnrollCode` / `enrollDevice` / `listPendingEnrollCodes`、`issueEnrollCodeSFn`、`issueEnrollCodeSchema`。
+  - **删除数据**：迁移 `20261031111204_small_devos` DROP 表 `tunnel_enroll_code` 与其两条索引（不可逆；设备表 `tunnel_device` 不动）。
+  - **删除权限码**：`tunnel:enroll`（保留 `tunnel:view` / `tunnel:manage`）；角色里残留的该字符串无害。
+  - **管理端**：隧道设备页删除「签发注册码」按钮与弹窗；新增「归属用户」列（无主显示「无主」），关键词搜索同时匹配设备名与归属用户名。
+  - **插件侧**：删除配置项 `enrollCode`；`enroll.ts` 收缩为「设备凭据存取」。
+  - **授权页**：不再展示设备码明文；未登录时在同一页内嵌登录（登录成功即授权），已登录用户仍需点一次「授权此设备」（授权页与设备页同源，静默绑定会把诱导链接变成登录态窃取入口）。
+- ⚠️ **精简为「隧道 + 设备门户」，UI 统一到 antd**：删除了与隧道链路无关的模块与第二套组件库。
+  - **删除模块**：news 业务示例（前台 `/news`、后台 `/admin/news`、`services/news`、`news` 表、`NEWS_*` 权限码）；展示型示例页（`/about`、`/demo/error-handling`、6 个 `/admin/demo/*` 页、`DEMO_VIEW`）；消息中心（`/messages`、`/admin/messages`、`services/message`、`services/user-config`、`shared-services/notify`、`message` 与 `user_config` 表、`MESSAGE_*`、导航与 Header 铃铛、配置项 `notify_enabled`）；AI（`shared-services/ai`、`/admin/ai-providers`、`/api/ai-chat`、`i18n.ai.*`、`ai_*` 配置项、`AI_*`、依赖 `@tanstack/ai*` / `openai` / `@easyx/ai-rich-editor`）；**i18n 实体翻译**（`content_translation` 表、`i18n.content.*`、`/admin/translations/content`、`FieldTranslationDrawer`、`configTranslationCache`、`utils/sse-client`）。UI 翻译（`ui_translation`）与事件埋点（`track_*`）保留。
+  - **UI 全端统一 antd**：删除 `packages/ui-ssr`（shadcn 组件）与 `packages/lib/src/cn`、`app/components.json`；`theme` / `form` 两个 subpath 迁入 `@fsdx/ui-spa`（`ThemeToggle` 改 antd Button 实现）；图片验证码弹窗改用 antd `Modal` 并下沉到 app；`sonner` / `lucide-react` / Radix / embla 依赖移除，错误与提示统一走 `@fsdx/ui-spa/antd-static`。Tailwind 保留，但只承担布局与语义令牌工具类。
+  - **渲染模式**：根外壳仍 SSR 输出 HTML 骨架与 loader 数据，但页面组件统一在浏览器渲染（管理端与客户端门户的登录态页面均 `ssr: false`）——antd 是运行时 cssinjs，TanStack Start 未提供服务端样式注入钩子。
+  - **前台首页**改为 relay 门户落地页（Hero + 能力卡片 + 登录/注册入口），登录成功统一跳 `/devices`。
+  - **数据库**：迁移 `20261030235739_aromatic_wiccan` DROP 掉 `content_translation` / `message` / `news` / `user_config` 四张表及其索引。
+  - **图片编辑功能移除**：删除 `FileImageEditor`（浏览器端裁切 / 缩放 / 压缩 / 无损优化 / 覆盖原图）连同 `replaceFileContentSFn`、`replaceFileContent` / `duplicateFile`、`file:process` 权限码、`image_engine_wasm_url` 配置项与 `optimizeDeps.exclude`；`@easyx/image-toolkit` 只保留服务端根入口用于上传时的魔数嗅探与尺寸解析，产物不再包含 `.wasm`。文件管理页操作列回到「下载 / 标签 / 预览 / 删除」四项。
+  - **e2e**：管理端与客户端门户路径统一补 `/dsh_relay` 前缀（此前未适配 basepath，参见 docs/03 D5），并改用稳定 id 选择表单控件；断言随新门户与 antd 组件更新。
+- ⚠️ **数据库改为 SQLite（node:sqlite）（[infra]）**：数据库是**单文件**（默认 `app/data/data.db`），部署不再需要数据库容器；单实例部署（SQLite 嵌入式，不适合多写并发）。
+  - `DATABASE_URL` 是**文件路径**（相对路径以 `app/` 为基准，父目录自动创建）；没有连接池，故无 `DB_POOL_*` 配置项。
+  - `app/drizzle/` 只有一份 SQLite 基线，迁移记录存于库内 `__drizzle_migrations`。
+
 ### Features
+
+- **设备绑定体验收敛**：绑定成功后插件侧 `TunnelClient.kick()` 立即重拨（不再等最长 30s 退避）；设备码过期行由 `startBind` 顺带回收；设置面板新增隧道状态与「解除绑定」。
+  - **测试**：新增 `services/tunnel/__tests__/tunnel-bind.server.test.ts`（14 例：只存哈希、一次性、幂等批准、原子领取、并发领取）；i18n 前台文案种子同步。
+
+- **数据库层（SQLite / node:sqlite）[infra]**：按 [db-sqlite](.agents/skills/db-sqlite/SKILL.md) 规范实现，`verify` 断言零「必改」残留。
+  - Schema：18 个表文件与通用列工厂由 pg-core 改为 sqlite-core（UUID 存 text + `$defaultFn`、时间统一 `integer(timestamp_ms)` 保持 JS `Date`、布尔存 0/1、jsonb 改 `text({ mode: "json" })`、`file.tags` 由 PG 数组改 JSON 文本数组）；部分唯一索引（单 root 约束）与 `ON UPDATE CASCADE` 原生保留，降序索引降为默认 ASC。
+  - 客户端与迁移器：`src/db/index.ts` / `src/db/migrate.ts` 改用 `node:sqlite` + `drizzle-orm/node-sqlite`，`DatabaseSync` 打开后设 WAL、自动补建父目录（`:memory:` 跳过），db 实例改为首次访问时懒加载。
+  - 聚合 SQL：`ilike` → `like`、`db.execute` → `db.all`（结果直接是行数组，移除 `extractRows` 解包）、`TO_CHAR`/`AT TIME ZONE` → `strftime` + 固定时区偏移（周桶仍从周一起算）、`->>` → `json_extract`、`::int`/`::text` 移除、`COUNT(*) FILTER` 原生可用。
+  - 事务：`dict`（删除/导入）与 `i18n`（内容翻译导入）改同步回调 + `.run()/.all()/.get()` 终结；`initSystem` 因内含 `bcrypt.hash` 与配置写入改手动 `BEGIN/COMMIT`（早退先 `ROLLBACK`）。
+  - 文件标签检索改用 `json_each` 展开；关键词搜索对 JSON 文本列退化为基础 LIKE；库/表占用改 `pragma_page_count × page_size` 与 `dbstat` 聚合。
+  - e2e 脚手架：helpers 由 pg `Pool` 改为 `node:sqlite` 直连隔离库文件（`data_e2e.db`），`prepare.ts` 删除建库/schema 重置流程，改用 `node-sqlite/migrator` 与 bootstrap 同路径建表。
+  - 测试适配：事务 mock 同步化（行数组 `mockReturnValue`、tx 链补 `.all()/.get()`/`.run()`）、`rowCount` → `changes`、`mockDb.execute` → `mockDb.all`；全量 125 文件 / 1344 用例通过，`pnpm check` 通过。可被衍生项目吸收
+
+- **部署形态简化（[infra]）**：`docker-compose.yml` 默认 `DATABASE_URL` 指向容器内数据卷 `/app/data/data.db`，数据与应用文件同处一个挂载卷；`.dockerignore` / `.gitignore` 忽略本地 `data/`。备份/恢复不再需要 `pg_dump`（在线一致快照用 `node:sqlite` 的 `VACUUM INTO`）。
 
 - **系统敏感配置加密（[infra]）**：`system_config` 新增 `is_secret` 标记，敏感值以 AES-256-GCM（`node:crypto`，零新依赖，密文格式 `enc:v1:{iv}:{ct}:{tag}`）入库、读取时解密，管理端与备份全链路不泄漏原文。
   - 服务层（`shared-services/config`）：新增 `config-secret.server.ts` 加解密工具；`config.server` 写入前按 `isSecret` 加密、`getConfig` 读时解密、`getConfigList` 列表值脱敏为 `******`、`getVisibleConfigRows` 过滤敏感项、`importConfigs` 命中敏感行保留原密文；`config.presets` 支持 `isSecret`（预置 `smtp_pass` / `sms_aliyun_access_key_secret`）；导入 schema 的 value 放宽为任意字符串，允许脱敏备份回灌。
@@ -175,6 +216,8 @@
   - `AGENTS.md`「语言规范」按分档重写，`.agents/commands/code-review.md` 的「⑩ 注释规范」与「一致性 · Style Guide · 注释与文档」同步更新：把「函数体复述代码」「空白横幅」列为明确违规，同时**显式声明 TS 类型字段注释与存量文件头注释不判违规**，避免审查时只按注释条数计分或反向过度清理。可被衍生项目吸收
 
 ### Refactor
+
+- **Nitro 收敛为「只做传输」：删除 `app/server/routes/`，WebSocket 由中间件分发**：两条 WS 端点（`/tunnel`、`/d/<id>/api/remote.mux`）的 hooks 移到 `src/tunnel/websocket/`，由 `server/middleware/websocket.ts` 按路径分发（`defineWebSocketHandler` 返回的 426 + `crossws` 由 Nitro 适配器识别）。Nitro 路由表只剩 SSR 兜底 `/**`；隧道 HTTP 回灌、强制 HTTPS、HSTS 仍是全局中间件/插件。同步移除「relay 自有端点白名单」：只有 `/d/<id>` 会被隧道中间件接管。
 
 - **文件管理页操作列全平铺，裁「文件 ID」列腾宽（[infra]）**：操作列不再把低频动作折进 `TableOperate.More`，下载 / 标签 / 预览 / 编辑图片 / 删除 5 项直接平铺（预览仅图片类文件、编辑图片仅可处理格式出现），列宽按**最大项数**实算（`actionsWidth(...)` → 420，列宽必须覆盖图片类文件，否则按钮会溢出到相邻列）。
   - **代价与补偿**：5 项超出「操作项 ≤4」的默认约定，宽度取自裁掉的「文件 ID」列——检索能力不受影响（`keyword` 仍同时匹配文件名与文件 ID），ID 移入行展开面板的 `DetailGrid` 并保留一键复制。列宽合计 1305 + 展开列 50 = 1355 ≤ 预算 1359，参考视口下无横向滚动。

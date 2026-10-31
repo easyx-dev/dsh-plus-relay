@@ -1,24 +1,18 @@
 /**
  * 验证码表
  */
-import {
-	boolean,
-	index,
-	pgTable,
-	timestamp,
-	varchar,
-} from "drizzle-orm/pg-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { createdAt, pk } from "./columns";
 
-export const captchaCode = pgTable(
+export const captchaCode = sqliteTable(
 	"captcha_code",
 	{
 		...pk(),
-		type: varchar({ length: 20 }).notNull(), // email | sms
-		target: varchar({ length: 255 }).notNull(), // 邮箱或手机号
-		code: varchar({ length: 10 }).notNull(),
-		used: boolean().default(false).notNull(),
-		expiredAt: timestamp("expired_at", { withTimezone: true }).notNull(),
+		type: text().notNull(), // email | sms
+		target: text().notNull(), // 邮箱或手机号
+		code: text().notNull(),
+		used: integer({ mode: "boolean" }).default(false).notNull(),
+		expiredAt: integer("expired_at", { mode: "timestamp_ms" }).notNull(),
 		// 验证码仅需创建时间，不套用 timestamps()
 		...createdAt(),
 	},

@@ -4,23 +4,28 @@
  * 一律用工厂函数返回全新列构造器，禁止导出共享的常量对象——Drizzle 的列构造器带状态
  * （setName/build 会写入其 config），跨表复用同一实例会导致多表共享 config。
  * 工厂内显式传数据库列名，避免依赖 JS 属性名推断。
+ *
+ * SQLite 方言：时间列统一 `timestamp_ms`（Unix 毫秒，JS 侧仍是 Date），
+ * 布尔列存 0/1，UUID 主键存 text 并由 `$defaultFn` 客户端生成。
  */
-import { boolean, integer, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, text } from "drizzle-orm/sqlite-core";
 
-/** uuid 主键 */
+/** uuid 主键：text 存储，默认值由 drizzle 写入时生成（原始 SQL 插入需自行填 UUID） */
 export const pk = () => ({
-	id: uuid("id").defaultRandom().primaryKey(),
+	id: text("id")
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
 });
 
 export const createdAt = () => ({
-	createdAt: timestamp("created_at", { withTimezone: true })
+	createdAt: integer("created_at", { mode: "timestamp_ms" })
 		.defaultNow()
 		.notNull(),
 });
 
 /** 更新时间（更新时业务侧仍需手动写入） */
 export const updatedAt = () => ({
-	updatedAt: timestamp("updated_at", { withTimezone: true })
+	updatedAt: integer("updated_at", { mode: "timestamp_ms" })
 		.defaultNow()
 		.notNull(),
 });
@@ -33,7 +38,7 @@ export const timestamps = () => ({
 
 /** 软删除标记（有恢复需求、需过滤未删除的表启用） */
 export const softDelete = () => ({
-	deletedAt: timestamp("deleted_at", { withTimezone: true }),
+	deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
 });
 
 /** 手动排序（需拖拽 / 指定排序的表启用） */
@@ -43,5 +48,7 @@ export const sortable = () => ({
 
 /** 发布状态（上架 / 下架）：通用语义，与具体发布时间字段无关 */
 export const publishable = () => ({
-	isPublished: boolean("is_published").default(false).notNull(),
+	isPublished: integer("is_published", { mode: "boolean" })
+		.default(false)
+		.notNull(),
 });

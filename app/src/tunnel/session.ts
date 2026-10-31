@@ -46,6 +46,13 @@ export interface SessionHooks {
 	readonly report?: (message: string) => void;
 	/** 会话终结时回调（隧道断开）。 */
 	readonly onClosed?: (reason: string) => void;
+	/**
+	 * 插件在 `hello` 里上报了 launch token。
+	 *
+	 * relay 用它换取 DSH 会话 cookie 并自行持有（浏览器永不接触 DSH 凭据）。
+	 * 空串表示插件本机读不到 token，此时 relay 回退到「代理首访」。
+	 */
+	readonly onToken?: (token: string) => void;
 }
 
 /** 一个浏览器请求的发起参数。 */
@@ -219,6 +226,8 @@ export class TunnelSession {
 				const chosen = pickFraming(frame.framing);
 				this.framing = chosen;
 				this.markReady?.(chosen);
+				// 插件上报的 launch token：relay 据此换取 DSH 会话 cookie 并自行持有。
+				this.hooks.onToken?.(frame.token ?? "");
 				this.sendText(
 					JSON.stringify({
 						t: "welcome",

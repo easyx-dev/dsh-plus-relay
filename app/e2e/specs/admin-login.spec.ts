@@ -21,10 +21,10 @@ test.describe("后台登录", () => {
 		await expect(page.getByText("用户名或密码错误")).toBeVisible();
 	});
 
-	test("root 登录成功跳转仪表盘", async ({ adminPage }) => {
-		// 仪表盘 KPI 文案随域与权限变化，断言稳定的页面标题
+	test("root 登录成功进入管理端", async ({ adminPage }) => {
+		// 登录默认落到隧道设备页；断言侧边栏首项与页面标题，避免与页面内表格文案耦合
 		await expect(
-			adminPage.getByRole("heading", { name: "仪表盘" }),
+			adminPage.getByRole("heading", { name: "隧道设备" }),
 		).toBeVisible();
 	});
 

@@ -3,28 +3,49 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockExistsSync, mockLogger, mockMigrate, mockDrizzle } = vi.hoisted(
-	() => ({
-		mockExistsSync: vi.fn(),
-		mockLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-		mockMigrate: vi.fn(),
-		mockDrizzle: vi.fn(() => "migration-db"),
-	}),
-);
+const {
+	mockExistsSync,
+	mockMkdirSync,
+	mockLogger,
+	mockMigrate,
+	mockDrizzle,
+	mockSqlite,
+	mockCtor,
+	mockExec,
+} = vi.hoisted(() => ({
+	mockExistsSync: vi.fn(),
+	mockMkdirSync: vi.fn(),
+	mockLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+	mockMigrate: vi.fn(),
+	mockDrizzle: vi.fn(() => "migration-db"),
+	mockExec: vi.fn(),
+	// DatabaseSync 以 `new` 调用：以普通类承载，构造参数由 mockCtor 记录
+	mockCtor: vi.fn(),
+	mockSqlite: class {
+		exec = mockExec;
+		constructor(path: string) {
+			mockCtor(path);
+		}
+	},
+}));
 
-vi.mock("node:fs", () => ({ existsSync: mockExistsSync }));
+vi.mock("node:fs", () => ({
+	existsSync: mockExistsSync,
+	mkdirSync: mockMkdirSync,
+}));
 vi.mock("#/shared-services/logger", () => ({ logger: mockLogger }));
-vi.mock("drizzle-orm/node-postgres", () => ({ drizzle: mockDrizzle }));
-vi.mock("drizzle-orm/node-postgres/migrator", () => ({
+vi.mock("drizzle-orm/node-sqlite", () => ({ drizzle: mockDrizzle }));
+vi.mock("drizzle-orm/node-sqlite/migrator", () => ({
 	migrate: mockMigrate,
 }));
+vi.mock("node:sqlite", () => ({ DatabaseSync: mockSqlite }));
 
 import { runMigrations } from "../migrate";
 
 describe("runMigrations", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.stubEnv("DATABASE_URL", "postgresql://localhost:5432/test");
+		vi.stubEnv("DATABASE_URL", "./data/data.db");
 	});
 
 	afterEach(() => {
@@ -49,25 +70,27 @@ describe("runMigrations", () => {
 		expect(mockMigrate).not.toHaveBeenCalled();
 	});
 
-	it("迁移目录存在时执行迁移", async () => {
+	it("迁移目录存在时打开 SQLite 文件并执行迁移", async () => {
 		mockExistsSync.mockReturnValue(true);
-		mockMigrate.mockResolvedValue(undefined);
 
 		await runMigrations();
 
-		expect(mockDrizzle).toHaveBeenCalledWith(
-			"postgresql://localhost:5432/test",
-		);
+		// 数据库文件路径来自 DATABASE_URL，父目录不存在时补建
+		expect(mockCtor).toHaveBeenCalledWith("./data/data.db");
+		expect(mockMkdirSync).toHaveBeenCalledWith("./data", { recursive: true });
+		expect(mockExec).toHaveBeenCalledWith("PRAGMA journal_mode = WAL");
 		expect(mockMigrate).toHaveBeenCalledWith(
 			"migration-db",
 			expect.objectContaining({ migrationsTable: "__drizzle_migrations" }),
 		);
 	});
 
-	it("缺少 DATABASE_URL 时抛错", async () => {
+	it(":memory: 时不创建目录", async () => {
 		mockExistsSync.mockReturnValue(true);
-		vi.stubEnv("DATABASE_URL", "");
+		vi.stubEnv("DATABASE_URL", ":memory:");
 
-		await expect(runMigrations()).rejects.toThrow("缺少 DATABASE_URL");
+		await runMigrations();
+
+		expect(mockMkdirSync).not.toHaveBeenCalled();
 	});
 });

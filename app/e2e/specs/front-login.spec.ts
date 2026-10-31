@@ -9,13 +9,13 @@ import { CLIENT_USER } from "../helpers/db";
 test.describe("前台登录", () => {
 	test("字段失焦时显示校验错误", async ({ page }) => {
 		await goto(page, "/login");
-		const username = page.locator('input[name="username"]');
+		const username = page.locator("#username");
 		await username.fill("x");
 		await username.fill("");
 		await username.blur();
 		await expect(page.getByText("请输入用户名")).toBeVisible();
 
-		const password = page.locator('input[name="password"]');
+		const password = page.locator("#password");
 		await password.fill("x");
 		await password.fill("");
 		await password.blur();
@@ -24,26 +24,27 @@ test.describe("前台登录", () => {
 
 	test("错误凭据提示登录失败", async ({ page }) => {
 		await goto(page, "/login");
-		await page.locator('input[name="username"]').fill(CLIENT_USER.username);
-		await page.locator('input[name="password"]').fill("wrong-password");
+		await page.locator("#username").fill(CLIENT_USER.username);
+		await page.locator("#password").fill("wrong-password");
 		await page.locator("form button[type='submit']").click();
 		await expect(page.getByText("用户名或密码错误")).toBeVisible();
 	});
 
-	test("正确凭据登录成功并跳转首页", async ({ page }) => {
+	test("正确凭据登录成功并跳转设备门户", async ({ page }) => {
 		await goto(page, "/login");
-		await page.locator('input[name="username"]').fill(CLIENT_USER.username);
-		await page.locator('input[name="password"]').fill(CLIENT_USER.password);
+		await page.locator("#username").fill(CLIENT_USER.username);
+		await page.locator("#password").fill(CLIENT_USER.password);
 		await page.locator("form button[type='submit']").click();
-		await page.waitForURL((url) => url.pathname === "/");
+		await page.waitForURL((url) => url.pathname === "/devices");
 		await expect(page.getByTestId("site-header")).toContainText(
 			CLIENT_USER.username,
 		);
 	});
 
-	test("已登录访问登录页重定向首页", async ({ clientPage }) => {
+	test("已登录访问登录页重定向设备门户", async ({ clientPage }) => {
+		// goto 已等待导航完成，重定向在 beforeLoad 内同步发生，故直接断言最终地址
 		await goto(clientPage, "/login");
-		await clientPage.waitForURL((url) => url.pathname === "/");
+		await expect(clientPage).toHaveURL(/\/devices\/?$/);
 	});
 
 	test("提供注册与忘记密码入口", async ({ page }) => {

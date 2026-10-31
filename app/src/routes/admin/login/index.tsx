@@ -3,15 +3,21 @@
  */
 import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
-import { AutofillBlocker } from "@fsdx/ui-ssr/form";
+import { AutofillBlocker } from "@fsdx/ui-spa/form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { Button, Form, Input } from "antd";
 import { useState } from "react";
 import { checkInitStatusSFn } from "#/services/init/init.functions";
+import { type LoginRedirect, parseLoginRedirect } from "#/utils/login-redirect";
 import { callSfn } from "#/utils/sfn-error";
 import { adminLoginSFn } from "./-mods/login.functions";
 
 export const Route = createFileRoute("/admin/login/")({
+	// `redirect` 由 relay 的隧道中间件在「未登录访问 `/d/<id>/`」时带上，
+	// 使登录后能回到那台设备，而不是丢到通用仪表盘。
+	// 校验逻辑见 `#/utils/login-redirect`（安全边界，单独成模块以便单测）。
+	validateSearch: (search: Record<string, unknown>): LoginRedirect =>
+		parseLoginRedirect(search.redirect),
 	beforeLoad: async () => {
 		const initialized = await checkInitStatusSFn();
 		if (!initialized) {
@@ -23,6 +29,7 @@ export const Route = createFileRoute("/admin/login/")({
 
 function AdminLoginPage() {
 	const navigate = useNavigate();
+	const { redirect: redirectTo } = Route.useSearch();
 	const [form] = Form.useForm();
 	const [loading, setLoading] = useState(false);
 
@@ -37,7 +44,12 @@ function AdminLoginPage() {
 				message.error(result.message || "登录失败");
 				return;
 			}
-			navigate({ to: "/admin" });
+			// 回到中间件指定的目的地（如 `/d/<id>/`）；没有则进**隧道设备页**——
+			// relay 的存在意义就是设备接入，设备页才是它的首页（通用仪表盘是
+			// fsdx 基座留下的，与本部署无关）。
+			// 目的地已由 validateSearch 限定为站内路径，不会成为开放重定向。
+			if (redirectTo !== undefined) window.location.assign(redirectTo);
+			else navigate({ to: "/admin/tunnel" });
 		} catch {
 			// callSfn 已统一提示
 		} finally {
@@ -69,13 +81,21 @@ function AdminLoginPage() {
 							name="username"
 							rules={[{ required: true, message: "请输入用户名" }]}
 						>
-							<Input prefix={<UserOutlined />} placeholder="用户名" />
+							<Input
+								id="admin-login-username"
+								prefix={<UserOutlined />}
+								placeholder="用户名"
+							/>
 						</Form.Item>
 						<Form.Item
 							name="password"
 							rules={[{ required: true, message: "请输入密码" }]}
 						>
-							<Input.Password prefix={<LockOutlined />} placeholder="密码" />
+							<Input.Password
+								id="admin-login-password"
+								prefix={<LockOutlined />}
+								placeholder="密码"
+							/>
 						</Form.Item>
 						<Form.Item>
 							<Button type="primary" htmlType="submit" loading={loading} block>

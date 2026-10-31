@@ -1,11 +1,16 @@
 /**
- * 根路由 Document 外壳：分离 Admin（客户端渲染）与前台（SSR + 国际化）
+ * 根路由 Document 外壳（两端统一）：antd 提供器 + 主题初始化 + 首屏样式
+ * 管理端不注入全局 store（自身用 zustand）；前台注入国际化与系统配置。
  */
 
-import type { ThemePreset } from "@fsdx/ui-ssr/theme";
+import { StyleProvider } from "@ant-design/cssinjs";
+import { AntdStaticBridge, message } from "@fsdx/ui-spa/antd-static";
+import type { ThemePreset } from "@fsdx/ui-spa/theme";
 import { ClientOnly, HeadContent, Scripts } from "@tanstack/react-router";
+import { App, ConfigProvider } from "antd";
+import enUS from "antd/locale/en_US";
+import zhCN from "antd/locale/zh_CN";
 import { useEffect, useMemo, useRef } from "react";
-import { Toaster, toast } from "sonner";
 import faviconUrl from "#/assets/favicon.svg?url";
 import adminFaviconUrl from "#/assets/favicon-admin.svg?url";
 import faviconDarkUrl from "#/assets/favicon-dark.svg?url";
@@ -19,7 +24,7 @@ import {
 	init as trackInit,
 } from "#/services/track/track";
 import adminGlobalCss from "#/styles/admin.global.css?url";
-import ssrGlobalCss from "#/styles/ssr.global.css?inline";
+import ssrGlobalCss from "#/styles/ssr.global.css?url";
 import { ADMIN_THEME, CLIENT_THEME } from "#/theme/themes";
 import { parseCustomHeadConfig } from "#/utils/custom-head";
 import { registerSfnNotifier } from "#/utils/sfn-error";
@@ -41,30 +46,26 @@ function buildThemeInitScript(preset: ThemePreset): string {
 const ADMIN_THEME_INIT_SCRIPT = buildThemeInitScript(ADMIN_THEME);
 const CLIENT_THEME_INIT_SCRIPT = buildThemeInitScript(CLIENT_THEME);
 
-interface SSRRootDocumentProps {
+interface RootDocumentProps {
 	children: React.ReactNode;
 }
 
-/** 前台路由：SSR 渲染 + 国际化 Provider */
-export function SSRRootDocument({ children }: SSRRootDocumentProps) {
-	const { locale, systemConfig } = useGlobalStore();
-	const siteName = systemConfig?.site_name || "FSDX";
+/**
+ * 前台 antd 提供器：StyleProvider layer + ConfigProvider 主题 + 静态方法桥接
+ * 前台整体在浏览器渲染（ClientOnly 包裹），antd 的运行时样式无需服务端抽取。
+ */
+function ClientAntdProvider({ children }: RootDocumentProps) {
+	const { locale } = useGlobalStore();
 	const { user, isLoading } = useClientAuth();
 	const trackInitialized = useRef(false);
 
-	// 注册前台错误提示器（sonner toast）：正面可读消息 + 可展开诊断详情
+	// 注册前台错误提示器（antd message）：正面可读消息 + 可展开诊断详情
 	useEffect(
 		() =>
-			registerSfnNotifier((info) =>
-				toast.error(<SfnErrorNotice info={info} />, { duration: 8000 }),
-			),
+			registerSfnNotifier((info) => {
+				message.error({ content: <SfnErrorNotice info={info} />, duration: 8 });
+			}),
 		[],
-	);
-
-	// 自定义 head 配置：解析系统配置 JSON，按结构注入 meta/links/scripts/styles
-	const customHead = useMemo(
-		() => parseCustomHeadConfig(systemConfig?.custom_head_config),
-		[systemConfig?.custom_head_config],
 	);
 
 	// 登录状态就绪后初始化追踪 SDK（仅一次），确保首次 PageView 携带正确的 userId
@@ -87,6 +88,40 @@ export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 		setUserId(user?.id);
 	}, [isLoading, user?.id]);
 
+	const scheme = CLIENT_THEME.light;
+	return (
+		<StyleProvider layer>
+			<ConfigProvider
+				locale={locale === "en" ? enUS : zhCN}
+				theme={{
+					token: {
+						colorPrimary: scheme.antdColorPrimary,
+						colorInfo: scheme.antdColorPrimary,
+						// 直角风格：与全局 CSS 的 --radius-* 归零保持一致
+						borderRadius: 0,
+					},
+				}}
+			>
+				<App message={{ duration: 5 }} notification={{ duration: 5 }}>
+					<AntdStaticBridge />
+					{children}
+				</App>
+			</ConfigProvider>
+		</StyleProvider>
+	);
+}
+
+/** 前台外壳：客户端渲染 + 国际化 head 元信息 */
+export function ClientRootDocument({ children }: RootDocumentProps) {
+	const { locale, systemConfig } = useGlobalStore();
+	const siteName = systemConfig?.site_name || "FSDX";
+
+	// 自定义 head 配置：解析系统配置 JSON，按结构注入 meta/links/scripts/styles
+	const customHead = useMemo(
+		() => parseCustomHeadConfig(systemConfig?.custom_head_config),
+		[systemConfig?.custom_head_config],
+	);
+
 	return (
 		<html lang={locale} suppressHydrationWarning>
 			<head>
@@ -94,7 +129,8 @@ export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 					dangerouslySetInnerHTML={{ __html: CLIENT_THEME_INIT_SCRIPT }}
 				/>
 				<style dangerouslySetInnerHTML={{ __html: LAYER_ORDER_STYLE }} />
-				<style dangerouslySetInnerHTML={{ __html: ssrGlobalCss }} />
+				<title>{siteName}</title>
+				<link rel="stylesheet" href={ssrGlobalCss} />
 				<link
 					rel="icon"
 					type="image/svg+xml"
@@ -109,7 +145,6 @@ export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 				/>
 				<link rel="manifest" href="/manifest.json" />
 				<meta name="theme-color" content="#ffffff" />
-				<title>{siteName}</title>
 				{systemConfig?.description && (
 					<meta name="description" content={systemConfig.description} />
 				)}
@@ -131,17 +166,20 @@ export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 				<HeadContent />
 			</head>
 			<body className="font-sans antialiased flex min-h-screen flex-col">
-				<Header />
-				<div className="flex-1">{children}</div>
-				<Toaster position="top-center" richColors />
-				<Footer />
+				<ClientOnly>
+					<ClientAntdProvider>
+						<Header />
+						<div className="flex-1">{children}</div>
+						<Footer />
+					</ClientAntdProvider>
+				</ClientOnly>
 				<Scripts />
 			</body>
 		</html>
 	);
 }
 
-/** Admin 路由：客户端渲染，集成主题管理与 antd ConfigProvider */
+/** 管理端外壳：客户端渲染，集成主题管理与 antd ConfigProvider；不注入主题切换上下文之外的全局态 */
 export function AdminRootDocument({
 	children,
 	siteName = "FSDX",

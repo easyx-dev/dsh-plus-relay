@@ -17,9 +17,6 @@ import { configColumns } from "#/routes/admin/_admin/config/-mods/configColumns"
 import { dictItemColumns } from "#/routes/admin/_admin/dicts/-mods/dictColumns";
 import { fileExplorerColumns } from "#/routes/admin/_admin/file-explorer/-mods/fileExplorerColumns";
 import { createFilesColumns } from "#/routes/admin/_admin/files/-mods/filesColumns";
-import { messageInboxColumns } from "#/routes/admin/_admin/messages/-mods/messageInboxColumns";
-import { messageManageColumns } from "#/routes/admin/_admin/messages/-mods/messageManageColumns";
-import { newsColumns } from "#/routes/admin/_admin/news/-mods/newsColumns";
 import { adminUserColumns } from "#/routes/admin/_admin/users/admins/-mods/adminUserColumns";
 import { clientUserColumns } from "#/routes/admin/_admin/users/clients/-mods/clientUserColumns";
 
@@ -60,21 +57,6 @@ const CASES: {
 		name: "客户端角色",
 		budget: TABLE_BUDGET.full,
 		create: () => clientRoleColumns(stubOptions()),
-	},
-	{
-		name: "消息管理",
-		budget: TABLE_BUDGET.full,
-		create: () => messageManageColumns(stubOptions()),
-	},
-	{
-		name: "消息收件箱",
-		budget: TABLE_BUDGET.full,
-		create: () => messageInboxColumns(stubOptions(), stubOptions()),
-	},
-	{
-		name: "新闻管理",
-		budget: TABLE_BUDGET.full,
-		create: () => newsColumns(stubOptions()),
 	},
 	{
 		name: "文件管理",

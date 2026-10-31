@@ -6,7 +6,9 @@
 	"exports": {
 		"./antd-static": "./src/antd-static/index.tsx",
 		"./clipboard": "./src/clipboard.ts",
+		"./form": "./src/form/index.ts",
 		"./table": "./src/table/index.ts",
+		"./theme": "./src/theme/index.ts",
 		"./upload": "./src/upload/index.ts",
 		"./editor": "./src/editor/index.ts",
 		"./permission-tags": "./src/permission-tags.tsx",

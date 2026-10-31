@@ -11,12 +11,12 @@ test.describe("前台忘记密码", () => {
 	test("字段校验错误正确提示", async ({ page }) => {
 		await goto(page, "/forgot-password");
 		// 邮箱格式错误
-		const email = page.locator('input[name="email"]');
+		const email = page.locator("#email");
 		await email.fill("invalid");
 		await email.blur();
 		await expect(page.getByText("邮箱格式不正确")).toBeVisible();
 		// 新密码长度不足
-		const password = page.locator('input[name="password"]');
+		const password = page.locator("#password");
 		await password.fill("123");
 		await password.blur();
 		await expect(page.getByText("密码至少 6 位")).toBeVisible();
@@ -24,12 +24,10 @@ test.describe("前台忘记密码", () => {
 
 	test("验证码错误时提示过期", async ({ page }) => {
 		await goto(page, "/forgot-password");
-		await page
-			.locator('input[name="email"]')
-			.fill(`${uniqueName("pwd")}@fsdx.dev`);
+		await page.locator("#email").fill(`${uniqueName("pwd")}@fsdx.dev`);
 		await page.getByLabel("邮箱验证码").fill("000000");
-		await page.locator('input[name="password"]').fill("NewPass123!");
-		await page.locator('input[name="confirmPassword"]').fill("NewPass123!");
+		await page.locator("#password").fill("NewPass123!");
+		await page.locator("#confirmPassword").fill("NewPass123!");
 		await page.locator("form button[type='submit']").click();
 		await expect(page.getByText("验证码错误或已过期")).toBeVisible();
 	});
@@ -38,10 +36,10 @@ test.describe("前台忘记密码", () => {
 		const email = `${uniqueName("pwd")}@fsdx.dev`;
 		await seedCaptcha(email);
 		await goto(page, "/forgot-password");
-		await page.locator('input[name="email"]').fill(email);
+		await page.locator("#email").fill(email);
 		await page.getByLabel("邮箱验证码").fill("123456");
-		await page.locator('input[name="password"]').fill("NewPass123!");
-		await page.locator('input[name="confirmPassword"]').fill("NewPass123!");
+		await page.locator("#password").fill("NewPass123!");
+		await page.locator("#confirmPassword").fill("NewPass123!");
 		await page.locator("form button[type='submit']").click();
 		await expect(page.getByText("该邮箱未注册")).toBeVisible();
 	});
@@ -55,19 +53,19 @@ test.describe("前台忘记密码", () => {
 		await seedCaptcha(email);
 
 		await goto(page, "/forgot-password");
-		await page.locator('input[name="email"]').fill(email);
+		await page.locator("#email").fill(email);
 		await page.getByLabel("邮箱验证码").fill("123456");
-		await page.locator('input[name="password"]').fill(newPassword);
-		await page.locator('input[name="confirmPassword"]').fill(newPassword);
+		await page.locator("#password").fill(newPassword);
+		await page.locator("#confirmPassword").fill(newPassword);
 		await page.locator("form button[type='submit']").click();
 		await expect(page.getByText("密码重置成功")).toBeVisible();
 		await page.waitForURL((url) => url.pathname === "/login");
 
 		// 用新密码登录成功，旧密码应失效
-		await page.locator('input[name="username"]').fill(username);
-		await page.locator('input[name="password"]').fill(newPassword);
+		await page.locator("#username").fill(username);
+		await page.locator("#password").fill(newPassword);
 		await page.locator("form button[type='submit']").click();
-		await page.waitForURL((url) => url.pathname === "/");
+		await page.waitForURL((url) => url.pathname === "/devices");
 		await expect(page.getByTestId("site-header")).toContainText(username);
 	});
 });

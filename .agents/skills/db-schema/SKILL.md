@@ -50,7 +50,7 @@ import {
 ...publishable(),
 ```
 
-> `publishable()` 只提供 `isPublished`；发布时间（如 `publishedAt`）是业务字段，按需在该表内联声明（如 `news`），首次发布时由业务侧写入。
+> `publishable()` 只提供 `isPublished`；发布时间（如 `publishedAt`）是业务字段，按需在该表内联声明（如 `dict`），首次发布时由业务侧写入。
 
 > **主键例外**：埋点元数据表 `track_event_meta`（`name`）与 `track_property_meta`（`key`）以业务标识符为 varchar 主键，只套用 `timestamps()`，不用 `pk()`。
 

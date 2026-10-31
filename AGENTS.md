@@ -2,8 +2,8 @@
 
 ## 项目概况
 
-基于 TanStack Start 构建的全栈开发工程基座，涵盖管理端（/admin，SPA + antd）和客户端前台（/，SSR + shadcn/ui），内置完整开发基础设施，并附 news（新闻）业务示例。
-提供双用户认证 + 双端 RBAC、Server Function 三层分离、内存缓存、事件埋点、操作审计、国际化、文件存储、日志运维等基础设施，可快速扩展为任意业务系统。
+公网侧 relay：基于 TanStack Start 构建，涵盖管理端（/admin，antd）与客户端门户（/，antd + Tailwind），另有一条不进入 TanStack 的隧道链路（Nitro 中间件 + WebSocket）把内网 DSH 转发到浏览器。
+提供双用户认证 + 双端 RBAC、Server Function 三层分离、内存缓存、事件埋点、操作审计、国际化、文件存储、日志运维等基础设施。
 
 ## 工程结构
 
@@ -15,6 +15,9 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
 ├── vite.config.ts / vitest.config.ts / drizzle.config.ts / tsconfig.json
 ├── drizzle/                  # 迁移文件（基线以 src/db/schema/ 为准）
 ├── server.ts                 # Nitro server entry（bootstrap + 透传 SSR）
+├── server/                   # Nitro 侧只有中间件/插件，没有 routes
+│   ├── middleware/           #   隧道 HTTP 回灌、强制 HTTPS、WebSocket 分发
+│   └── plugins/              #   HSTS
 ├── public/                   # 静态资源
 └── src/
     ├── bootstrap.ts          # 服务启动初始化（init 注入、预置数据、定时任务、优雅关闭）
@@ -25,9 +28,9 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
     ├── db/                   # Drizzle 客户端 + schema（表定义以 src/db/schema/ 为准）
     ├── permissions/          # RBAC 权限码常量与匹配（admin + client 双端）
     ├── theme/                # 主题注册表（themes.ts：各端亮暗主题预设，单一事实来源）
-    ├── shared-services/      # 高共享的 service（app 绑定单例/DI + 系统级共享域：logger/jwt/metrics/storage/scheduler/mail·sms/request-context/config/dict/i18n/ai/query-utils/operation-log）
+    ├── shared-services/      # 高共享的 service（app 绑定单例/DI + 系统级共享域：logger/jwt/metrics/storage/scheduler/mail·sms/request-context/config/dict/i18n/query-utils/operation-log）
     ├── middleware/           # admin-auth / client-auth / locale / request-id / sf-error-logger
-    ├── services/             # 业务服务（admin-auth/client-auth/admin-user/file/news/track/tasks/...）
+    ├── services/             # 领域服务（admin-auth/client-auth/admin-user/file/track/tunnel/tasks/...）
     ├── routes/               # 前台 + /admin 全部路由页面与 SFn
     └── styles/ test-utils/ types/ validators/ utils/
 
@@ -37,31 +40,27 @@ packages/
 │       ├── utils/            # 同构纯工具
 │       ├── cache/            # 缓存抽象（cache/ MemoryCache）
 │       └── infra/            # 通用非单例基础设施（semaphore/task-manager/batch-writer/storage 契约）
-├── ui-ssr/                   # @fsdx/ui-ssr —— shadcn 基础组件（ui/ theme/ form 三桶）
-└── ui-spa/                   # @fsdx/ui-spa —— antd 管理端组件（antd 为 peerDependency）
+└── ui-spa/                   # @fsdx/ui-spa —— antd 组件库（table/upload/editor/theme/form，antd 为 peerDependency）
 ```
 
 `#/*` 别名仅在 app 内生效（`#/*` → `./src/*`）。跨包引用一律使用 `@fsdx/*` subpath import。
 
-> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-ssr](packages/ui-ssr/README.md) / [ui-spa](packages/ui-spa/README.md)，是包边界的权威文档。
+> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-spa](packages/ui-spa/README.md)，是包边界的权威文档。
 >
-> AI 富文本工作台（`@easyx/ai-rich-editor`）与图片处理套件（`@easyx/image-toolkit`）已抽离为独立发布的 npm 包，不在本仓库内维护，接入约束见各自包 README（npm 页）。
+> 图片编辑（浏览器端裁切 / 压缩 / 覆盖原图）已移除；`@easyx/image-toolkit` 只保留**服务端根入口**用于上传时的魔数嗅探与尺寸解析，不引入 wasm 与客户端 UI。
 
 ### 包边界约定
 
 - **lib 准入判据（唯一标准：可原样移植）**：`@fsdx/lib` 只收**脱离本仓库仍成立**的纯逻辑——判定方式就是「能否原样搬进另一个 TanStack Start 项目而不改一行代码」。以下一律不得进 lib：读取运行环境（`process.env` / `import.meta.env`）、耦合 logger、模块级或 `globalThis` 单例、依赖框架（React / TanStack Start）或 UI 包（`@fsdx/ui-*`，lib 是依赖图底层）、耦合 app 私有协议或权限码（如 `SfnError*` / `AdminAuthError` / `ADMIN_PERMISSIONS`）、反向引用 `#/*`；**服务端专属运行时能力（Node 专有 API / 原生依赖 / 大体积二进制资源，如 SVG 验证码生成）同样不下放**
 - **lib 按职责分层**：`@fsdx/lib/*` subpath 由 `package.json` exports 扁平映射到 `utils/`、`cache/`（同构）或 `infra/`（通用非单例）。lib 的服务端保护依赖 `vite.config.ts` 的 import-protection（按 npm 包名拦截服务端依赖，清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）+ 目录约定，而非 `.server.*` 文件后缀；客户端组件禁止引用 `infra/` 对应模块；lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/routes` 反向引用
 - **lib 零全局单例 + 零日志耦合**：lib 内禁止读取 `process.env` / DB、禁止创建模块级或 globalThis 单例、禁止 import 任何 logger。错误一律向上抛出（throw/reject），警告用 `console` 直接输出或经可选 `onEvent` 钩子推事件（供宿主接管，如 `batch-writer`）。凡需单例/读环境/引日志的模块一律下沉到 `src/shared-services/`。以上准入判据与前述限制由 `packages/lib/src/__tests__/lib-boundary.test.ts` **机械守门**（随 `pnpm test` 执行，新增违规即失败）
-- **shared-services = 高共享的 service**：位于 `src/shared-services/`，被 routes / middleware / bootstrap / client / 其它 service **直接引用**，承载 app 绑定单例（logger/jwt/metrics/storage/scheduler/mail·sms/request-context）+ 系统级共享域（config/dict/i18n/ai/query-utils/operation-log）。**只依赖 `lib`/`db`/本层，绝不引用 services**（避免循环依赖）；`mail`/`sms`/`scheduler` 直接 `import { logger }`、`mail`/`sms` 直接 `import { getConfig }`，无 `init*`/`setSchedulerLogger` 透传；跨 bundle 一致性靠 globalThis（metrics 注册表、config / AI provider 缓存）。判断标准：**一个 `services` 模块被大范围引用共享 → 具备成为 shared-services 的条件**（仅指服务端 / 系统级模块的升级路径）。**边界**：shared-services 只放 app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态），**不是「凡多处引用即入」的通用共享桶**；app 同构工具、无状态或仅轻量模块内状态的 helper 归 `src/utils/`
+- **shared-services = 高共享的 service**：位于 `src/shared-services/`，被 routes / middleware / bootstrap / client / 其它 service **直接引用**，承载 app 绑定单例（logger/jwt/metrics/storage/scheduler/mail·sms/request-context）+ 系统级共享域（config/dict/i18n/query-utils/operation-log）。**只依赖 `lib`/`db`/本层，绝不引用 services**（避免循环依赖）；`mail`/`sms`/`scheduler` 直接 `import { logger }`、`mail`/`sms` 直接 `import { getConfig }`，无 `init*`/`setSchedulerLogger` 透传；跨 bundle 一致性靠 globalThis（metrics 注册表、config 缓存）。判断标准：**一个 `services` 模块被大范围引用共享 → 具备成为 shared-services 的条件**（仅指服务端 / 系统级模块的升级路径）。**边界**：shared-services 只放 app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态），**不是「凡多处引用即入」的通用共享桶**；app 同构工具、无状态或仅轻量模块内状态的 helper 归 `src/utils/`
 - **antd 单实例**：`@fsdx/ui-spa` 将 antd 声明为 peerDependency，app 提供唯一实例；`antd-static` 桥接在 app `<App>` 上下文内工作
 - **跨包依赖版本单一来源（pnpm catalog）**：跨包共用或由宿主注入的依赖（`react` / `react-dom` / `antd` / `dayjs` / `i18next` / `@ant-design/icons` / `@tanstack/react-router` / `monaco-editor` / `@easyx/editor`）版本统一声明在 `pnpm-workspace.yaml` 的 `catalog`，各包一律以 `"catalog:"` 引用（含 `peerDependencies`），**禁止在包内硬编码版本号**（同一依赖多处声明即会漂移）；仅单个包内部使用的依赖（如 `nodemailer` / `clsx`）照常在包内声明。注意「声明」不等于「多副本」——pnpm 按声明把同一 store 目录 symlink 进各包，realpath 相同、构建期仍是单实例；根 `package.json` 不承载运行期依赖，各包须声明自己用到的运行期依赖（依赖 Node 向上查找到根 `node_modules` 属偶然生效，改 node-linker / 拆包 / 裁剪安装即不可构建）
   - **catalog 会关闭 Biome 的框架规则域**：Biome 的框架检测解析不了 `catalog:` 版本号，`react` 等依赖改由 catalog 声明后对应域会**静默关闭**（规则不再触发，忽略注释反而报未使用）。因此 `biome.json` 的 `linter.domains.react` 必须显式声明为 `recommended`；后续把 `tailwindcss` / `drizzle-orm` / `@playwright/test` 等「驱动规则域」的依赖纳入 catalog 时，需同步在 `linter.domains` 里显式开启对应域。另：`biome.json` **不支持注释**，写入 `//` 会导致 Biome 静默回落默认配置（`files.includes` 与规则覆盖全部失效），故本约定记在此处
-- **外部 npm 包边界**：`@easyx/ai-rich-editor`（AI 富文本工作台）与 `@easyx/image-toolkit`（浏览器端图片处理）为独立发布包，样式/UI 自包含
-  - **image-toolkit 根入口零重量依赖**：根入口只导出纯逻辑（服务端用它做魔数嗅探），wasm 引擎与图片编辑内容区一律经 `./ui` 进入；`.output/server` 中不得出现 `.wasm`，可作为回归检查点
-  - **wasm 资源交给宿主打包器**：包内 Worker / wasm 以 `new Worker(new URL(...))` / `new URL(..., import.meta.url)` 静态引用，`vite.config.ts` 需将其加入 `optimizeDeps.exclude`（否则预打包丢失资源）
-  - **纯客户端组件不得进入 SSR 图**：`@easyx/ai-rich-editor` 内含 monaco（模块顶层访问 `window`），宿主页面必须经 `ClientOnly` + 动态 `import()` 引入（参考 `/admin/demo/ai-rich-editor`），否则服务端引入即崩
+- **外部 npm 包边界**：`@easyx/image-toolkit` 只使用其**根入口纯逻辑**（服务端上传时做魔数嗅探与尺寸解析）；wasm 引擎与 `./ui` 内容区不得引入——图片编辑功能已移除，产物中不出现 `.wasm` 可作为回归检查点
 - **UI token 宿主注入**：ui 包组件只写 tailwind 类名，颜色 token 由 app 的 `global.css` 定义；Tailwind 通过 `@source` 扫描包源码类名（外部 npm 包样式自包含，无需 `@source`）
-- **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ shadcn 组件 → `@fsdx/ui-ssr`，antd 组件 → `@fsdx/ui-spa`，AI 富文本 → `@easyx/ai-rich-editor`（外部包），图片处理 → `@easyx/image-toolkit`（外部包）；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
+- **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ UI 组件一律 antd，跨端复用的 → `@fsdx/ui-spa`；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
 
 ## 技术栈
 
@@ -71,10 +70,10 @@ packages/
 | 路由 | TanStack Router（文件路由） | - |
 | 构建 | Vite | 8 |
 | 语言 | TypeScript（strict） | 7 |
-| 样式 | Tailwind CSS + shadcn/ui (new-york) | 4 |
+| 样式 | Tailwind CSS（布局与语义令牌工具类，不提供组件） | 4 |
 | 国际化 | i18next + react-i18next | - |
 | 管理端 UI | Ant Design | 6 |
-| 数据库 | PostgreSQL + Drizzle ORM（node-postgres） | 1.0.0-rc.4 |
+| 数据库 | SQLite（node:sqlite，Node 内置）+ Drizzle ORM | 1.0.0-rc.4 |
 | 校验 | Zod | - |
 | Lint/Format | Biome | 2.5 |
 | 测试 | Vitest | 4 |
@@ -112,7 +111,7 @@ packages/
 
 - **请求 ID 贯通**：`requestIdMiddleware` 注册于 requestMiddleware 首位，透传上游 `x-request-id`（超长截断至 100）或生成 UUID，写入 ALS 上下文并回写响应头；logger mixin 自动注入 requestId 与操作者身份，操作审计落库 `operation_log.request_id`，实现日志与审计全链路追踪
 - **Prometheus 指标**：`src/shared-services/metrics` 注册表挂载于 globalThis（Nitro 入口与 SSR 各 bundle 共享同一实例，`Counter` + `Histogram`，无第三方依赖），预置 `http_requests_total` / `server_function_requests_total` / `server_function_duration_seconds` / `external_calls_total` / `external_call_duration_seconds`；`/api/metrics` 端点（Server Route，无鉴权）输出 Prometheus text 格式，多实例部署需实例层聚合
-- **Nitro server entry**：`app/server.ts` 只承担 bootstrap + HTTP 入口埋点，`fetch` 一律返回 `undefined` 交还请求流转至 TanStack Start SSR；**禁止直接 import `./src/server`**（会绕过 Vite SSR runner 惰性路由机制，导致全部路由 eager 加载，dev 下服务端不兼容的浏览器库（如富文本编辑器）在启动即崩溃）
+- **Nitro server entry**：`app/server.ts` 只承担 bootstrap + HTTP 入口埋点，`fetch` 一律返回 `undefined` 交还请求流转至 TanStack Start SSR；**Nitro 不注册文件路由**——WebSocket 由 `app/server/middleware/websocket.ts` 按路径分发到 `src/tunnel/websocket/*`，其余 HTTP 全部由 Start 承载；**禁止直接 import `./src/server`**（会绕过 Vite SSR runner 惰性路由机制，导致全部路由 eager 加载，dev 下服务端不兼容的浏览器库（如富文本编辑器）在启动即崩溃）
 - **CSRF**：`src/start.ts` 注册 `createCsrfMiddleware`，仅对 ServerFn 生效，校验 Origin / Referer / Sec-Fetch-Site
 - **SF 错误日志**：`sfErrorLogger` 注册于 `functionMiddleware` 自动覆盖所有 SF；鉴权失败（`AdminAuthError`/`ClientAuthError`）记 warn、系统异常记 error（`sanitizeError()` 脱敏），并埋入耗时/结果指标；错误经 `toClientError()` 归一化后重新抛出
 - **Import Protection**：客户端构建禁止导入 `*.server.*` 与服务端专属依赖（清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）；服务端禁止 `*.client.*`；type-only import 不触发
@@ -123,8 +122,9 @@ packages/
 
 ### 路由
 
-- 页面路由使用 `createFileRoute`，位于 `src/routes/`；管理端 `/admin/*`，前台 `/*`
+- 页面路由使用 `createFileRoute`，位于 `src/routes/`；管理端 `/admin/*`，客户端门户 `/*`
 - `__root.tsx` 根据 pathname 前缀决定是否显示 AdminLayout；`/admin/login` 和 `/admin/init` 无布局外壳
+- 两端页面组件均在浏览器渲染（根外壳仍 SSR 输出 HTML 骨架与 loader 数据）；管理端路由统一 `ssr: false`，客户端门户的登录态页面同理
 
 ### 路由目录组织
 
@@ -135,22 +135,22 @@ packages/
 
 | 条件 | 结构 | 示例 |
 |------|------|------|
-| 单视图 | 单路由文件，页内 Tab/state 组织子区块 | `messages/index.tsx` |
-| 无 companion 文件 | 平级 `.tsx` | `about.tsx` |
+| 单视图 | 单路由文件，页内 Tab/state 组织子区块 | `admin/_admin/tunnel/index.tsx` |
+| 无 companion 文件 | 平级 `.tsx` | `health.tsx` |
 | 有 companion 文件 | 目录路由 + `-mods/` 收纳 | `login/index.tsx` + `login/-mods/login.functions.ts` |
-| ≥2 个静态视图 | 每视图一个路由文件，共用该目录 `-mods/`（无需父布局 `<Outlet/>`，管理端已有 `_admin.tsx` 总布局） | `translations/ui.tsx` + `content.tsx` 共用 `translations/-mods/` |
-| 动态数量视图 | 参数路由 `$xxx.tsx` | `news/$slug.tsx`、`news/$id/edit.tsx` |
+| ≥2 个静态视图 | 每视图一个路由文件，共用该目录 `-mods/`（无需父布局 `<Outlet/>`，管理端已有 `_admin.tsx` 总布局） | `translations/ui.tsx` 与同目录其它视图共用 `translations/-mods/` |
+| 动态数量视图 | 参数路由 `$xxx.tsx` | `file/r.$id.tsx` |
 
-- `-mods/` 内部约定：逻辑文件用 `模块名.类型.ts` 命名（`news.functions.ts` / `news.schemas.ts` / `news.types.ts`），路由级组件用 PascalCase（`NewsForm.tsx`）；`-mods/` 内不嵌套子目录（组件 >6 个时优先拆子路由）
+- `-mods/` 内部约定：逻辑文件用 `模块名.类型.ts` 命名（`tunnel.functions.ts` / `tunnel.schemas.ts` / `tunnel.types.ts`），路由级组件用 PascalCase（`AiProviderFormModal.tsx` 风格）；`-mods/` 内不嵌套子目录（组件 >6 个时优先拆子路由）
 - 例外：首页不能目录化（`index/index.tsx` 会把路径变成 `/index`），保持 `src/routes/index.tsx` + `index.functions.ts` 平级
 
 ## 数据库
 
-- drizzle-orm / drizzle-kit **v1.0.0-rc.4**（node-postgres 驱动）：RQB v1 已移除，查询一律标准 query builder（`db.select().from().where()`），**禁止使用 `db.query.*` 与 `defineRelations`**
-- 所有表使用 `uuid` 主键（`defaultRandom()`）、单数表名（如 `admin_user`、`file`）、支持删除的表统一 `deleted_at` 软删除
+- drizzle-orm / drizzle-kit **v1.0.0-rc.4**（node-sqlite 驱动）：RQB v1 已移除，查询一律标准 query builder（`db.select().from().where()`），**禁止使用 `db.query.*` 与 `defineRelations`**；**事务回调必须同步**（`db.transaction` 内用 `.run()/.all()/.get()` 终结，含异步操作改手动 BEGIN/COMMIT），方言改造规范见 [db-sqlite](.agents/skills/db-sqlite/SKILL.md)
+- 所有表使用 UUID 主键（SQLite 用 `text` 存储 + `$defaultFn(() => crypto.randomUUID())`，原始 SQL 插入需自行填值）、单数表名（如 `admin_user`、`file`）、支持删除的表统一 `deleted_at` 软删除
 - Schema 文件按模块拆分在 `src/db/schema/`，通过 `index.ts` 统一导出
-- 列命名硬规则：主键 `id`、时间 `created_at`/`updated_at`（timestamptz）、软删除 `deleted_at`、描述 `description`、排序 `sort_order`、外键列 `xxx_id`（JS 属性以 `Id` 结尾）；所有列必须显式指定数据库列名，timestamp 必须加 `{ withTimezone: true }`（`operation_log` 历史表为 camelCase 列名例外，见 [database-design](docs/database-design.md)）
-- **jsonb 列必须通过 `.$type<>()` 显式指定 TS 类型**，禁止无类型 `jsonb()`
+- 列命名硬规则：主键 `id`、时间 `created_at`/`updated_at`（`integer(..., { mode: "timestamp_ms" })`，JS 侧仍是 `Date`）、软删除 `deleted_at`、描述 `description`、排序 `sort_order`、外键列 `xxx_id`（JS 属性以 `Id` 结尾）；所有列必须显式指定数据库列名（`operation_log` 历史表为 camelCase 列名例外，见 [database-design](docs/database-design.md)）
+- **JSON 列必须通过 `.$type<>()` 显式指定 TS 类型**，禁止无类型 `text({ mode: "json" })`；SQLite 无 jsonb，数组/对象一律存 JSON 文本（如 `file.tags`），查询用 `json_extract` / `json_each`
 - **Schema 变更禁止 `db:push`**，一律走 `pnpm db:generate`（重命名列时交互选 rename）→ 审查生成的 SQL → `pnpm db:migrate`；生产部署由 bootstrap `runMigrations()` 启动时自动执行（**fail-fast：失败即应用启动失败**，部署由 `deploy/` 子仓库健康检查捕获）；本项目为单实例架构，无并发迁移竞态
 - `pnpm db:migrate` 走程序化迁移（`src/db/migrate-cli.ts` 调 `runMigrations()`，与 bootstrap 路径一致），不使用 drizzle-kit migrate 命令
 
@@ -169,7 +169,7 @@ packages/
 ## 测试约定
 
 - 测试文件与被测模块同目录，放在 `__tests__/` 子目录，命名 `<模块名>.test.ts`；每个 `src/services/` 和 `src/shared-services/` 模块必须覆盖其所有导出函数的测试
-- 使用 `vi.hoisted()` + `vi.mock()` 三段式结构：静态 mock → hoisted 创建 mock 对象 → 用 hoisted 值 mock DB → 最后 import 被测模块；`mockDb.select` 返回可 await 的查询链（from/where/orderBy/limit/offset 均返回自身），`await` 链时 resolve 到 `mockRows` 控制的行数组，`mockRows` 默认 `mockResolvedValue([])` 且跨用例残留需显式重置；`beforeEach` 中 `vi.clearAllMocks()`
+- 使用 `vi.hoisted()` + `vi.mock()` 三段式结构：静态 mock → hoisted 创建 mock 对象 → 用 hoisted 值 mock DB → 最后 import 被测模块；`mockDb.select` 返回可 await 的查询链（from/where/orderBy/limit/offset 均返回自身），`await` 链时 resolve 到 `mockRows` 控制的行数组，`mockRows` 默认返回空数组且跨用例残留需显式重置；**事务用例的 mock 需同步化**（行数组用 `mockReturnValue`、tx 链挂 `.all()/.get()`、写入挂 `.run()`），`beforeEach` 中 `vi.clearAllMocks()`
 - `describe` 名称对应被测函数名，`it` 名称描述具体场景（中文）；每个导出函数至少覆盖正常 / 边界 / 错误路径
 - 路由层 schema 校验测试就近放置（路由或 schema 所属模块 `__tests__/`），优先 import 真实 schema
 
@@ -177,9 +177,9 @@ packages/
 
 ## 组件约定
 
-- 管理端页面（`/admin/*`）优先使用 antd（组件索引：https://ant.design/components/overview.md）；前台 SSR 页面优先使用 shadcn/ui（组件索引：https://ui.shadcn.com/docs/components.md）
-- 选型原则：antd 适用数据密集型后台（Form、Table、Modal、Select、Menu）；shadcn/ui 适用展示型前台；同一页面不要混用两套组件库的同类组件（如 Button）
-- 公共组件：仅管理端用 → antd；仅前台用 → shadcn/ui；两端共用 → 偏向前台（shadcn/ui）
+- **全端统一 antd**（组件索引：https://ant.design/components/overview.md）：管理端与客户端门户共用一套组件库，禁止再引入第二套（shadcn / Radix 系）
+- Tailwind 只承担布局与语义令牌工具类（间距、栅格、截断、栅格对齐等），**不承载组件外观**；组件外观一律由 antd 令牌与组件属性表达
+- 公共组件：两端共用的一律放 `@fsdx/ui-spa`，只被单端使用的留在 `app/src/components/{admin,client}/`，页面级就近 companion 放路由 `-mods/`
 
 ### 视觉风格与主题约定
 
@@ -193,7 +193,7 @@ packages/
 ### 表格操作列
 
 - 所有管理端表格的操作列**必须**使用 `TableOperate` 容器包装（`@fsdx/ui-spa/table`），子组件 `Edit` / `Delete` / `Link` / `More` / `Custom`；按钮统一「图标 + 文字」风格
-- **项数 ≤ 4**：低频动作（元数据编辑、图片编辑等）收进 `TableOperate.More`；操作列**必须**显式声明 `width`，用 `actionsWidth("编辑", "删除")` 按文案实算（不要写死数字），并默认标记 `elastic: true` 作余宽去处（档位与公式见 admin-design skill §3.4）。确需 5 项全平铺时（如文件管理页）**先裁掉低价值列把宽度让给操作项**，不得压缩其它列凑数
+- **项数 ≤ 4**：低频动作（元数据编辑等）收进 `TableOperate.More`；操作列**必须**显式声明 `width`，用 `actionsWidth("编辑", "删除")` 按文案实算（不要写死数字），并默认标记 `elastic: true` 作余宽去处（档位与公式见 admin-design skill §3.4）。确需 4 项全平铺时（如文件管理页：下载 / 标签 / 预览 / 删除）**先裁掉低价值列把宽度让给操作项**，不得压缩其它列凑数
 - `TableOperate.Delete` 内置 `Popconfirm`（文案 `"确定删除{recordName}？"`），**不自行吞错**：`onConfirm` 交调用方 `sfnUnwrap` / `callSfn`
 - **无权限时置灰并说明原因**：传 `disabled` + `disabledReason`（如「无『编辑角色』权限」），不要隐藏按钮；服务端 `adminPermGuard` 仍是唯一权威
 - **通用态不进操作列**：上架状态用 `PublishSwitchCell`、排序权重用 `SortOrderCell`，在单元格内直接修改（单字段 SFn + 审计）
@@ -233,14 +233,14 @@ packages/
 
 | 命令 | 说明 |
 |------|------|
-| `pnpm dev` | 启动开发服务器（端口 3000，`--filter @fsdx/web`） |
+| `pnpm dev` | 启动开发服务器（`vite dev --port 7788 --host 127.0.0.1`，`--filter @fsdx/web`） |
 | `pnpm build` | 生产构建 app |
 | `pnpm preview` | 预览生产构建 |
 | `pnpm check` | 全部包 tsc --noEmit + Biome 检查 |
 | `pnpm format` | 全部包 Biome 格式化 |
 | `pnpm lint` / `pnpm lint:fix` | 全部包 Biome 检查 / 自动修复 |
 | `pnpm test` | 全部包 Vitest 测试（app + lib） |
-| `pnpm e2e` | Playwright e2e 测试（专用隔离库 `{开发库名}_e2e`，webServer 端口 3100；需先 `pnpm --filter @fsdx/web exec playwright install chromium`） |
+| `pnpm e2e` | Playwright e2e 测试（专用隔离库文件 `data_e2e.db`，webServer 端口 3100；需先 `pnpm --filter @fsdx/web exec playwright install chromium`） |
 | `pnpm db:generate` / `pnpm db:migrate` / `pnpm db:pull` / `pnpm db:studio` | app 数据库迁移流程 |
 | `pnpm --filter @fsdx/lib test` | 仅 lib 包测试 |
 | `/deploy`（`.agents/commands/deploy.md`） | 版本发布：联动提交 → 确定版本（未发布直接用当前版本，已发布则按 SemVer 定号段）→ 更新 CHANGELOG → 打 tag（含 commit 摘要）→ 推送 |
@@ -276,7 +276,7 @@ packages/
 
 - **双重定位**：本项目既是可独立运行的全栈开发工程基座（内置基础设施 + 业务示例），也是**基座模板（upstream）**；衍生项目（downstream，当前为 bom-easy）可持续吸收本项目的基建变更，本项目也可回灌衍生项目的优秀实践，互相整合进化。背景模型 → [project-ecosystem](docs/project-ecosystem.md)
 - **命名面收敛（硬规则）**：运行期标识**禁止硬编码** `fsdx_*`——Cookie 名收敛为集中常量（`src/constants/cookie-names.ts`，中性默认 `admin_token`/`client_token`，项目更名集中修改点）；e2e 库名/账号邮箱配置注入（env，库名随 `DATABASE_URL`、邮箱默认 example.com 域）；包名/部署/品牌等无法配置化的面保留清单替换（见 [derive-project](.agents/skills/derive-project/SKILL.md)）
-- **基建/业务分层**：基建层（core 库、认证/RBAC、缓存、埋点、审计、i18n、文件存储、图片处理、日志、错误处理、部署/CI、UI 基础组件、测试基础设施、文档体系、命名收敛）可跨项目流通；业务层（业务示例模块 news、具体业务表/路由）留在项目内，其余模块（dict / files · file-explorer / messages / config / translations / track / operation-logs / ai-providers / ai-rich-editor / image / demo 等）均为基建能力。判定准则（脱离业务示例是否成立 / 是否依赖业务表 / 是否对所有衍生系统有价值 / 是否纯缺陷修复）见 [upstream-sync](.agents/skills/upstream-sync/SKILL.md)
+- **基建/业务分层**：基建层（core 库、认证/RBAC、缓存、埋点、审计、i18n、文件存储、图片处理、日志、错误处理、部署/CI、UI 基础组件、测试基础设施、文档体系、命名收敛）可跨项目流通；relay 特有的隧道与设备域（`src/tunnel/`、`services/tunnel/`、`routes/devices`、`routes/bind`）属本项目业务能力。判定准则见 [upstream-sync](.agents/skills/upstream-sync/SKILL.md)
 - **CHANGELOG `[infra]` 标记**：基建层变更条目加 `[infra]` 前缀（`Infrastructure` / `Fix` 分类），描述注明「可被衍生项目吸收」的影响面；commit 约定 `feat(infra)` / `fix(infra)` scope。衍生项目以此作为吸收候选主渠道（git 历史可能被重写，不作为唯一事实）
 - **回灌净化**：上游吸收下游实践时执行「去业务化 → 去命名化（翻译回模板中性命名）→ 通用化（对齐模板分层与约定）」三步
 - **同步命令**：`/derive`（派生新项目）、`/import-upstream`（下游吸收上游）、`/backport`（上游吸收下游）；每个衍生项目根目录维护 `UPSTREAM.md`（基线 + 配置映射 + 同步历史）
@@ -353,8 +353,8 @@ packages/
 
 ### 错误通知分层
 
-管理端（`/admin/*`）使用 antd `message.error/success`，前台 SSR 使用 sonner `toast.error/success`。loader/beforeLoad 失败走 `errorComponent`，不调用 DOM API。客户端对 SFn 的调用统一经 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn`（错误出口由两端入口经注册中心注入），未处理的 SFn 错误由全局兜底提示，详见 [server-function](.agents/skills/server-function/SKILL.md)。
+两端（`/admin/*` 与客户端门户）统一使用 antd `message.error/success`；loader/beforeLoad 失败走 `errorComponent`，不调用 DOM API。客户端对 SFn 的调用统一经 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn`（错误出口由两端入口经注册中心注入），未处理的 SFn 错误由全局兜底提示，详见 [server-function](.agents/skills/server-function/SKILL.md)。
 
-管理端 `message` / `modal` / `notification` 统一从 `@fsdx/ui-spa/antd-static` 导入（`packages/ui-spa/src/antd-static/`），**禁止**静态导入 antd。原因：antd 静态函数会创建独立 React root，脱离 `<StyleProvider layer>` 与 ConfigProvider 上下文，导致其注入的 reset/link 样式未分层、压制所有 `@layer`（把全站 `a` 标签冲成 antd 蓝），且无法继承动态主题。桥接组件 `AntdStaticBridge` 已挂载在管理端 `<App>` 内。
+`message` / `modal` / `notification` 统一从 `@fsdx/ui-spa/antd-static` 导入（`packages/ui-spa/src/antd-static/`），**禁止**静态导入 antd。原因：antd 静态函数会创建独立 React root，脱离 `<StyleProvider layer>` 与 ConfigProvider 上下文，导致其注入的 reset/link 样式未分层、压制所有 `@layer`（把全站 `a` 标签冲成 antd 蓝），且无法继承动态主题。桥接组件 `AntdStaticBridge` 已挂载在两端各自的 `<App>` 内。
 
 > SFn 调用方完整模式、7 类常见违规模式、静默失败防护 → [server-function](.agents/skills/server-function/SKILL.md)

@@ -10,18 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as HealthRouteImport } from './routes/health'
-import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as AdminAdminRouteImport } from './routes/admin/_admin'
-import { Route as ApiAiChatRouteImport } from './routes/api/ai-chat'
 import { Route as ApiMetricsRouteImport } from './routes/api/metrics'
-import { Route as DemoErrorHandlingRouteImport } from './routes/demo/error-handling'
+import { Route as BindIndexRouteImport } from './routes/bind/index'
+import { Route as DevicesIndexRouteImport } from './routes/devices/index'
 import { Route as ForgotPasswordIndexRouteImport } from './routes/forgot-password/index'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
-import { Route as NewsIndexRouteImport } from './routes/news/index'
-import { Route as NewsSlugRouteImport } from './routes/news/$slug'
 import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as AdminAdminIndexRouteImport } from './routes/admin/_admin/index'
 import { Route as AdminForgotPasswordIndexRouteImport } from './routes/admin/forgot-password/index'
@@ -29,30 +25,21 @@ import { Route as AdminInitIndexRouteImport } from './routes/admin/init/index'
 import { Route as AdminLoginIndexRouteImport } from './routes/admin/login/index'
 import { Route as FileRIdRouteImport } from './routes/file/r.$id'
 import { Route as AdminAdminAdminRolesIndexRouteImport } from './routes/admin/_admin/admin-roles/index'
-import { Route as AdminAdminAiProvidersIndexRouteImport } from './routes/admin/_admin/ai-providers/index'
 import { Route as AdminAdminClientRolesIndexRouteImport } from './routes/admin/_admin/client-roles/index'
 import { Route as AdminAdminConfigIndexRouteImport } from './routes/admin/_admin/config/index'
-import { Route as AdminAdminDemoAiRouteImport } from './routes/admin/_admin/demo/ai'
-import { Route as AdminAdminDemoAiRichEditorRouteImport } from './routes/admin/_admin/demo/ai-rich-editor'
-import { Route as AdminAdminDemoEditorRouteImport } from './routes/admin/_admin/demo/editor'
-import { Route as AdminAdminDemoErrorHandlingRouteImport } from './routes/admin/_admin/demo/error-handling'
-import { Route as AdminAdminDemoProTableRouteImport } from './routes/admin/_admin/demo/pro-table'
-import { Route as AdminAdminDemoUploadRouteImport } from './routes/admin/_admin/demo/upload'
 import { Route as AdminAdminDictsIndexRouteImport } from './routes/admin/_admin/dicts/index'
 import { Route as AdminAdminFileExplorerIndexRouteImport } from './routes/admin/_admin/file-explorer/index'
 import { Route as AdminAdminFilesIndexRouteImport } from './routes/admin/_admin/files/index'
 import { Route as AdminAdminLogsIndexRouteImport } from './routes/admin/_admin/logs/index'
 import { Route as AdminAdminLogsAnalyticsRouteImport } from './routes/admin/_admin/logs/analytics'
-import { Route as AdminAdminMessagesIndexRouteImport } from './routes/admin/_admin/messages/index'
-import { Route as AdminAdminMessagesManageRouteImport } from './routes/admin/_admin/messages/manage'
-import { Route as AdminAdminNewsIndexRouteImport } from './routes/admin/_admin/news/index'
 import { Route as AdminAdminOperationLogsIndexRouteImport } from './routes/admin/_admin/operation-logs/index'
 import { Route as AdminAdminOperationLogsAnalyticsRouteImport } from './routes/admin/_admin/operation-logs/analytics'
 import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_admin/system/monitor'
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
-import { Route as AdminAdminTranslationsContentRouteImport } from './routes/admin/_admin/translations/content'
 import { Route as AdminAdminTranslationsUiRouteImport } from './routes/admin/_admin/translations/ui'
 import { Route as AdminAdminTunnelIndexRouteImport } from './routes/admin/_admin/tunnel/index'
+import { Route as ApiTunnelBindPollRouteImport } from './routes/api/tunnel/bind/poll'
+import { Route as ApiTunnelBindStartRouteImport } from './routes/api/tunnel/bind/start'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './routes/admin/_admin/file-explorer/download.$'
 import { Route as AdminAdminLogsDownloadIdRouteImport } from './routes/admin/_admin/logs/download.$id'
 import { Route as AdminAdminTrackAnalyticsIndexRouteImport } from './routes/admin/_admin/track/analytics/index'
@@ -66,11 +53,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -81,28 +63,23 @@ const HealthRoute = HealthRouteImport.update({
   path: '/health',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MessagesRoute = MessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminAdminRoute = AdminAdminRouteImport.update({
   id: '/_admin',
   getParentRoute: () => AdminRoute,
-} as any)
-const ApiAiChatRoute = ApiAiChatRouteImport.update({
-  id: '/api/ai-chat',
-  path: '/api/ai-chat',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMetricsRoute = ApiMetricsRouteImport.update({
   id: '/api/metrics',
   path: '/api/metrics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DemoErrorHandlingRoute = DemoErrorHandlingRouteImport.update({
-  id: '/demo/error-handling',
-  path: '/demo/error-handling',
+const BindIndexRoute = BindIndexRouteImport.update({
+  id: '/bind/',
+  path: '/bind/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevicesIndexRoute = DevicesIndexRouteImport.update({
+  id: '/devices/',
+  path: '/devices/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordIndexRoute = ForgotPasswordIndexRouteImport.update({
@@ -113,16 +90,6 @@ const ForgotPasswordIndexRoute = ForgotPasswordIndexRouteImport.update({
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewsIndexRoute = NewsIndexRouteImport.update({
-  id: '/news/',
-  path: '/news/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewsSlugRoute = NewsSlugRouteImport.update({
-  id: '/news/$slug',
-  path: '/news/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterIndexRoute = RegisterIndexRouteImport.update({
@@ -162,12 +129,6 @@ const AdminAdminAdminRolesIndexRoute =
     path: '/admin-roles/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
-const AdminAdminAiProvidersIndexRoute =
-  AdminAdminAiProvidersIndexRouteImport.update({
-    id: '/ai-providers/',
-    path: '/ai-providers/',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
 const AdminAdminClientRolesIndexRoute =
   AdminAdminClientRolesIndexRouteImport.update({
     id: '/client-roles/',
@@ -177,38 +138,6 @@ const AdminAdminClientRolesIndexRoute =
 const AdminAdminConfigIndexRoute = AdminAdminConfigIndexRouteImport.update({
   id: '/config/',
   path: '/config/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminDemoAiRoute = AdminAdminDemoAiRouteImport.update({
-  id: '/demo/ai',
-  path: '/demo/ai',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminDemoAiRichEditorRoute =
-  AdminAdminDemoAiRichEditorRouteImport.update({
-    id: '/demo/ai-rich-editor',
-    path: '/demo/ai-rich-editor',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
-const AdminAdminDemoEditorRoute = AdminAdminDemoEditorRouteImport.update({
-  id: '/demo/editor',
-  path: '/demo/editor',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminDemoErrorHandlingRoute =
-  AdminAdminDemoErrorHandlingRouteImport.update({
-    id: '/demo/error-handling',
-    path: '/demo/error-handling',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
-const AdminAdminDemoProTableRoute = AdminAdminDemoProTableRouteImport.update({
-  id: '/demo/pro-table',
-  path: '/demo/pro-table',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminDemoUploadRoute = AdminAdminDemoUploadRouteImport.update({
-  id: '/demo/upload',
-  path: '/demo/upload',
   getParentRoute: () => AdminAdminRoute,
 } as any)
 const AdminAdminDictsIndexRoute = AdminAdminDictsIndexRouteImport.update({
@@ -237,22 +166,6 @@ const AdminAdminLogsAnalyticsRoute = AdminAdminLogsAnalyticsRouteImport.update({
   path: '/logs/analytics',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminMessagesIndexRoute = AdminAdminMessagesIndexRouteImport.update({
-  id: '/messages/',
-  path: '/messages/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
-const AdminAdminMessagesManageRoute =
-  AdminAdminMessagesManageRouteImport.update({
-    id: '/messages/manage',
-    path: '/messages/manage',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
-const AdminAdminNewsIndexRoute = AdminAdminNewsIndexRouteImport.update({
-  id: '/news/',
-  path: '/news/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
 const AdminAdminOperationLogsIndexRoute =
   AdminAdminOperationLogsIndexRouteImport.update({
     id: '/operation-logs/',
@@ -275,12 +188,6 @@ const AdminAdminTrackQueryRoute = AdminAdminTrackQueryRouteImport.update({
   path: '/track/query',
   getParentRoute: () => AdminAdminRoute,
 } as any)
-const AdminAdminTranslationsContentRoute =
-  AdminAdminTranslationsContentRouteImport.update({
-    id: '/translations/content',
-    path: '/translations/content',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
 const AdminAdminTranslationsUiRoute =
   AdminAdminTranslationsUiRouteImport.update({
     id: '/translations/ui',
@@ -291,6 +198,16 @@ const AdminAdminTunnelIndexRoute = AdminAdminTunnelIndexRouteImport.update({
   id: '/tunnel/',
   path: '/tunnel/',
   getParentRoute: () => AdminAdminRoute,
+} as any)
+const ApiTunnelBindPollRoute = ApiTunnelBindPollRouteImport.update({
+  id: '/api/tunnel/bind/poll',
+  path: '/api/tunnel/bind/poll',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTunnelBindStartRoute = ApiTunnelBindStartRouteImport.update({
+  id: '/api/tunnel/bind/start',
+  path: '/api/tunnel/bind/start',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminFileExplorerDownloadSplatRoute =
   AdminAdminFileExplorerDownloadSplatRouteImport.update({
@@ -337,46 +254,33 @@ const AdminAdminUsersClientsIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
-  '/api/ai-chat': typeof ApiAiChatRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
+  '/bind/': typeof BindIndexRoute
+  '/devices/': typeof DevicesIndexRoute
   '/forgot-password/': typeof ForgotPasswordIndexRoute
   '/login/': typeof LoginIndexRoute
-  '/news/': typeof NewsIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
   '/admin/init/': typeof AdminInitIndexRoute
   '/admin/login/': typeof AdminLoginIndexRoute
-  '/admin/demo/ai': typeof AdminAdminDemoAiRoute
-  '/admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
-  '/admin/demo/editor': typeof AdminAdminDemoEditorRoute
-  '/admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
-  '/admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
-  '/admin/demo/upload': typeof AdminAdminDemoUploadRoute
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
-  '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
-  '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
+  '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
   '/admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/dicts/': typeof AdminAdminDictsIndexRoute
   '/admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/logs/': typeof AdminAdminLogsIndexRoute
-  '/admin/messages/': typeof AdminAdminMessagesIndexRoute
-  '/admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
   '/admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
@@ -389,45 +293,32 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminAdminIndexRoute
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
-  '/api/ai-chat': typeof ApiAiChatRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
+  '/bind': typeof BindIndexRoute
+  '/devices': typeof DevicesIndexRoute
   '/forgot-password': typeof ForgotPasswordIndexRoute
   '/login': typeof LoginIndexRoute
-  '/news': typeof NewsIndexRoute
   '/register': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/forgot-password': typeof AdminForgotPasswordIndexRoute
   '/admin/init': typeof AdminInitIndexRoute
   '/admin/login': typeof AdminLoginIndexRoute
-  '/admin/demo/ai': typeof AdminAdminDemoAiRoute
-  '/admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
-  '/admin/demo/editor': typeof AdminAdminDemoEditorRoute
-  '/admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
-  '/admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
-  '/admin/demo/upload': typeof AdminAdminDemoUploadRoute
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
-  '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
-  '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
+  '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/ai-providers': typeof AdminAdminAiProvidersIndexRoute
   '/admin/client-roles': typeof AdminAdminClientRolesIndexRoute
   '/admin/config': typeof AdminAdminConfigIndexRoute
   '/admin/dicts': typeof AdminAdminDictsIndexRoute
   '/admin/file-explorer': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files': typeof AdminAdminFilesIndexRoute
   '/admin/logs': typeof AdminAdminLogsIndexRoute
-  '/admin/messages': typeof AdminAdminMessagesIndexRoute
-  '/admin/news': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs': typeof AdminAdminOperationLogsIndexRoute
   '/admin/tunnel': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
@@ -441,47 +332,34 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
   '/admin/_admin': typeof AdminAdminRouteWithChildren
-  '/api/ai-chat': typeof ApiAiChatRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
+  '/bind/': typeof BindIndexRoute
+  '/devices/': typeof DevicesIndexRoute
   '/forgot-password/': typeof ForgotPasswordIndexRoute
   '/login/': typeof LoginIndexRoute
-  '/news/': typeof NewsIndexRoute
   '/register/': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/_admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
   '/admin/init/': typeof AdminInitIndexRoute
   '/admin/login/': typeof AdminLoginIndexRoute
-  '/admin/_admin/demo/ai': typeof AdminAdminDemoAiRoute
-  '/admin/_admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
-  '/admin/_admin/demo/editor': typeof AdminAdminDemoEditorRoute
-  '/admin/_admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
-  '/admin/_admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
-  '/admin/_admin/demo/upload': typeof AdminAdminDemoUploadRoute
   '/admin/_admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
-  '/admin/_admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/_admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
   '/admin/_admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/_admin/track/query': typeof AdminAdminTrackQueryRoute
-  '/admin/_admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/_admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
+  '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/_admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
   '/admin/_admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/_admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/_admin/dicts/': typeof AdminAdminDictsIndexRoute
   '/admin/_admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/_admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/_admin/logs/': typeof AdminAdminLogsIndexRoute
-  '/admin/_admin/messages/': typeof AdminAdminMessagesIndexRoute
-  '/admin/_admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/_admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
   '/admin/_admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
@@ -496,46 +374,33 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
-    | '/api/ai-chat'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
+    | '/bind/'
+    | '/devices/'
     | '/forgot-password/'
     | '/login/'
-    | '/news/'
     | '/register/'
     | '/file/r/$id'
     | '/admin/'
     | '/admin/forgot-password/'
     | '/admin/init/'
     | '/admin/login/'
-    | '/admin/demo/ai'
-    | '/admin/demo/ai-rich-editor'
-    | '/admin/demo/editor'
-    | '/admin/demo/error-handling'
-    | '/admin/demo/pro-table'
-    | '/admin/demo/upload'
     | '/admin/logs/analytics'
-    | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
     | '/admin/system/monitor'
     | '/admin/track/query'
-    | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/api/tunnel/bind/poll'
+    | '/api/tunnel/bind/start'
     | '/admin/admin-roles/'
-    | '/admin/ai-providers/'
     | '/admin/client-roles/'
     | '/admin/config/'
     | '/admin/dicts/'
     | '/admin/file-explorer/'
     | '/admin/files/'
     | '/admin/logs/'
-    | '/admin/messages/'
-    | '/admin/news/'
     | '/admin/operation-logs/'
     | '/admin/tunnel/'
     | '/admin/file-explorer/download/$'
@@ -548,45 +413,32 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
-    | '/api/ai-chat'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
+    | '/bind'
+    | '/devices'
     | '/forgot-password'
     | '/login'
-    | '/news'
     | '/register'
     | '/file/r/$id'
     | '/admin/forgot-password'
     | '/admin/init'
     | '/admin/login'
-    | '/admin/demo/ai'
-    | '/admin/demo/ai-rich-editor'
-    | '/admin/demo/editor'
-    | '/admin/demo/error-handling'
-    | '/admin/demo/pro-table'
-    | '/admin/demo/upload'
     | '/admin/logs/analytics'
-    | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
     | '/admin/system/monitor'
     | '/admin/track/query'
-    | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/api/tunnel/bind/poll'
+    | '/api/tunnel/bind/start'
     | '/admin/admin-roles'
-    | '/admin/ai-providers'
     | '/admin/client-roles'
     | '/admin/config'
     | '/admin/dicts'
     | '/admin/file-explorer'
     | '/admin/files'
     | '/admin/logs'
-    | '/admin/messages'
-    | '/admin/news'
     | '/admin/operation-logs'
     | '/admin/tunnel'
     | '/admin/file-explorer/download/$'
@@ -599,47 +451,34 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
     | '/admin/_admin'
-    | '/api/ai-chat'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
+    | '/bind/'
+    | '/devices/'
     | '/forgot-password/'
     | '/login/'
-    | '/news/'
     | '/register/'
     | '/file/r/$id'
     | '/admin/_admin/'
     | '/admin/forgot-password/'
     | '/admin/init/'
     | '/admin/login/'
-    | '/admin/_admin/demo/ai'
-    | '/admin/_admin/demo/ai-rich-editor'
-    | '/admin/_admin/demo/editor'
-    | '/admin/_admin/demo/error-handling'
-    | '/admin/_admin/demo/pro-table'
-    | '/admin/_admin/demo/upload'
     | '/admin/_admin/logs/analytics'
-    | '/admin/_admin/messages/manage'
     | '/admin/_admin/operation-logs/analytics'
     | '/admin/_admin/system/monitor'
     | '/admin/_admin/track/query'
-    | '/admin/_admin/translations/content'
     | '/admin/_admin/translations/ui'
+    | '/api/tunnel/bind/poll'
+    | '/api/tunnel/bind/start'
     | '/admin/_admin/admin-roles/'
-    | '/admin/_admin/ai-providers/'
     | '/admin/_admin/client-roles/'
     | '/admin/_admin/config/'
     | '/admin/_admin/dicts/'
     | '/admin/_admin/file-explorer/'
     | '/admin/_admin/files/'
     | '/admin/_admin/logs/'
-    | '/admin/_admin/messages/'
-    | '/admin/_admin/news/'
     | '/admin/_admin/operation-logs/'
     | '/admin/_admin/tunnel/'
     | '/admin/_admin/file-explorer/download/$'
@@ -653,19 +492,17 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   HealthRoute: typeof HealthRoute
-  MessagesRoute: typeof MessagesRoute
-  ApiAiChatRoute: typeof ApiAiChatRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
-  DemoErrorHandlingRoute: typeof DemoErrorHandlingRoute
-  NewsSlugRoute: typeof NewsSlugRoute
+  BindIndexRoute: typeof BindIndexRoute
+  DevicesIndexRoute: typeof DevicesIndexRoute
   ForgotPasswordIndexRoute: typeof ForgotPasswordIndexRoute
   LoginIndexRoute: typeof LoginIndexRoute
-  NewsIndexRoute: typeof NewsIndexRoute
   RegisterIndexRoute: typeof RegisterIndexRoute
   FileRIdRoute: typeof FileRIdRoute
+  ApiTunnelBindPollRoute: typeof ApiTunnelBindPollRoute
+  ApiTunnelBindStartRoute: typeof ApiTunnelBindStartRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -675,13 +512,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -698,26 +528,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HealthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/messages': {
-      id: '/messages'
-      path: '/messages'
-      fullPath: '/messages'
-      preLoaderRoute: typeof MessagesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/_admin': {
       id: '/admin/_admin'
       path: ''
       fullPath: '/admin'
       preLoaderRoute: typeof AdminAdminRouteImport
       parentRoute: typeof AdminRoute
-    }
-    '/api/ai-chat': {
-      id: '/api/ai-chat'
-      path: '/api/ai-chat'
-      fullPath: '/api/ai-chat'
-      preLoaderRoute: typeof ApiAiChatRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/api/metrics': {
       id: '/api/metrics'
@@ -726,11 +542,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/demo/error-handling': {
-      id: '/demo/error-handling'
-      path: '/demo/error-handling'
-      fullPath: '/demo/error-handling'
-      preLoaderRoute: typeof DemoErrorHandlingRouteImport
+    '/bind/': {
+      id: '/bind/'
+      path: '/bind'
+      fullPath: '/bind/'
+      preLoaderRoute: typeof BindIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devices/': {
+      id: '/devices/'
+      path: '/devices'
+      fullPath: '/devices/'
+      preLoaderRoute: typeof DevicesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password/': {
@@ -745,20 +568,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login/'
       preLoaderRoute: typeof LoginIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/news/': {
-      id: '/news/'
-      path: '/news'
-      fullPath: '/news/'
-      preLoaderRoute: typeof NewsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/news/$slug': {
-      id: '/news/$slug'
-      path: '/news/$slug'
-      fullPath: '/news/$slug'
-      preLoaderRoute: typeof NewsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register/': {
@@ -810,13 +619,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminAdminRolesIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/ai-providers/': {
-      id: '/admin/_admin/ai-providers/'
-      path: '/ai-providers'
-      fullPath: '/admin/ai-providers/'
-      preLoaderRoute: typeof AdminAdminAiProvidersIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
     '/admin/_admin/client-roles/': {
       id: '/admin/_admin/client-roles/'
       path: '/client-roles'
@@ -829,48 +631,6 @@ declare module '@tanstack/react-router' {
       path: '/config'
       fullPath: '/admin/config/'
       preLoaderRoute: typeof AdminAdminConfigIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/ai': {
-      id: '/admin/_admin/demo/ai'
-      path: '/demo/ai'
-      fullPath: '/admin/demo/ai'
-      preLoaderRoute: typeof AdminAdminDemoAiRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/ai-rich-editor': {
-      id: '/admin/_admin/demo/ai-rich-editor'
-      path: '/demo/ai-rich-editor'
-      fullPath: '/admin/demo/ai-rich-editor'
-      preLoaderRoute: typeof AdminAdminDemoAiRichEditorRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/editor': {
-      id: '/admin/_admin/demo/editor'
-      path: '/demo/editor'
-      fullPath: '/admin/demo/editor'
-      preLoaderRoute: typeof AdminAdminDemoEditorRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/error-handling': {
-      id: '/admin/_admin/demo/error-handling'
-      path: '/demo/error-handling'
-      fullPath: '/admin/demo/error-handling'
-      preLoaderRoute: typeof AdminAdminDemoErrorHandlingRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/pro-table': {
-      id: '/admin/_admin/demo/pro-table'
-      path: '/demo/pro-table'
-      fullPath: '/admin/demo/pro-table'
-      preLoaderRoute: typeof AdminAdminDemoProTableRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/demo/upload': {
-      id: '/admin/_admin/demo/upload'
-      path: '/demo/upload'
-      fullPath: '/admin/demo/upload'
-      preLoaderRoute: typeof AdminAdminDemoUploadRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/dicts/': {
@@ -908,27 +668,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminLogsAnalyticsRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/messages/': {
-      id: '/admin/_admin/messages/'
-      path: '/messages'
-      fullPath: '/admin/messages/'
-      preLoaderRoute: typeof AdminAdminMessagesIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/messages/manage': {
-      id: '/admin/_admin/messages/manage'
-      path: '/messages/manage'
-      fullPath: '/admin/messages/manage'
-      preLoaderRoute: typeof AdminAdminMessagesManageRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
-    '/admin/_admin/news/': {
-      id: '/admin/_admin/news/'
-      path: '/news'
-      fullPath: '/admin/news/'
-      preLoaderRoute: typeof AdminAdminNewsIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
     '/admin/_admin/operation-logs/': {
       id: '/admin/_admin/operation-logs/'
       path: '/operation-logs'
@@ -957,13 +696,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTrackQueryRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/translations/content': {
-      id: '/admin/_admin/translations/content'
-      path: '/translations/content'
-      fullPath: '/admin/translations/content'
-      preLoaderRoute: typeof AdminAdminTranslationsContentRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
     '/admin/_admin/translations/ui': {
       id: '/admin/_admin/translations/ui'
       path: '/translations/ui'
@@ -977,6 +709,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/tunnel/'
       preLoaderRoute: typeof AdminAdminTunnelIndexRouteImport
       parentRoute: typeof AdminAdminRoute
+    }
+    '/api/tunnel/bind/poll': {
+      id: '/api/tunnel/bind/poll'
+      path: '/api/tunnel/bind/poll'
+      fullPath: '/api/tunnel/bind/poll'
+      preLoaderRoute: typeof ApiTunnelBindPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tunnel/bind/start': {
+      id: '/api/tunnel/bind/start'
+      path: '/api/tunnel/bind/start'
+      fullPath: '/api/tunnel/bind/start'
+      preLoaderRoute: typeof ApiTunnelBindStartRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/_admin/file-explorer/download/$': {
       id: '/admin/_admin/file-explorer/download/$'
@@ -1032,29 +778,18 @@ declare module '@tanstack/react-router' {
 
 interface AdminAdminRouteChildren {
   AdminAdminIndexRoute: typeof AdminAdminIndexRoute
-  AdminAdminDemoAiRoute: typeof AdminAdminDemoAiRoute
-  AdminAdminDemoAiRichEditorRoute: typeof AdminAdminDemoAiRichEditorRoute
-  AdminAdminDemoEditorRoute: typeof AdminAdminDemoEditorRoute
-  AdminAdminDemoErrorHandlingRoute: typeof AdminAdminDemoErrorHandlingRoute
-  AdminAdminDemoProTableRoute: typeof AdminAdminDemoProTableRoute
-  AdminAdminDemoUploadRoute: typeof AdminAdminDemoUploadRoute
   AdminAdminLogsAnalyticsRoute: typeof AdminAdminLogsAnalyticsRoute
-  AdminAdminMessagesManageRoute: typeof AdminAdminMessagesManageRoute
   AdminAdminOperationLogsAnalyticsRoute: typeof AdminAdminOperationLogsAnalyticsRoute
   AdminAdminSystemMonitorRoute: typeof AdminAdminSystemMonitorRoute
   AdminAdminTrackQueryRoute: typeof AdminAdminTrackQueryRoute
-  AdminAdminTranslationsContentRoute: typeof AdminAdminTranslationsContentRoute
   AdminAdminTranslationsUiRoute: typeof AdminAdminTranslationsUiRoute
   AdminAdminAdminRolesIndexRoute: typeof AdminAdminAdminRolesIndexRoute
-  AdminAdminAiProvidersIndexRoute: typeof AdminAdminAiProvidersIndexRoute
   AdminAdminClientRolesIndexRoute: typeof AdminAdminClientRolesIndexRoute
   AdminAdminConfigIndexRoute: typeof AdminAdminConfigIndexRoute
   AdminAdminDictsIndexRoute: typeof AdminAdminDictsIndexRoute
   AdminAdminFileExplorerIndexRoute: typeof AdminAdminFileExplorerIndexRoute
   AdminAdminFilesIndexRoute: typeof AdminAdminFilesIndexRoute
   AdminAdminLogsIndexRoute: typeof AdminAdminLogsIndexRoute
-  AdminAdminMessagesIndexRoute: typeof AdminAdminMessagesIndexRoute
-  AdminAdminNewsIndexRoute: typeof AdminAdminNewsIndexRoute
   AdminAdminOperationLogsIndexRoute: typeof AdminAdminOperationLogsIndexRoute
   AdminAdminTunnelIndexRoute: typeof AdminAdminTunnelIndexRoute
   AdminAdminFileExplorerDownloadSplatRoute: typeof AdminAdminFileExplorerDownloadSplatRoute
@@ -1068,29 +803,18 @@ interface AdminAdminRouteChildren {
 
 const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminIndexRoute: AdminAdminIndexRoute,
-  AdminAdminDemoAiRoute: AdminAdminDemoAiRoute,
-  AdminAdminDemoAiRichEditorRoute: AdminAdminDemoAiRichEditorRoute,
-  AdminAdminDemoEditorRoute: AdminAdminDemoEditorRoute,
-  AdminAdminDemoErrorHandlingRoute: AdminAdminDemoErrorHandlingRoute,
-  AdminAdminDemoProTableRoute: AdminAdminDemoProTableRoute,
-  AdminAdminDemoUploadRoute: AdminAdminDemoUploadRoute,
   AdminAdminLogsAnalyticsRoute: AdminAdminLogsAnalyticsRoute,
-  AdminAdminMessagesManageRoute: AdminAdminMessagesManageRoute,
   AdminAdminOperationLogsAnalyticsRoute: AdminAdminOperationLogsAnalyticsRoute,
   AdminAdminSystemMonitorRoute: AdminAdminSystemMonitorRoute,
   AdminAdminTrackQueryRoute: AdminAdminTrackQueryRoute,
-  AdminAdminTranslationsContentRoute: AdminAdminTranslationsContentRoute,
   AdminAdminTranslationsUiRoute: AdminAdminTranslationsUiRoute,
   AdminAdminAdminRolesIndexRoute: AdminAdminAdminRolesIndexRoute,
-  AdminAdminAiProvidersIndexRoute: AdminAdminAiProvidersIndexRoute,
   AdminAdminClientRolesIndexRoute: AdminAdminClientRolesIndexRoute,
   AdminAdminConfigIndexRoute: AdminAdminConfigIndexRoute,
   AdminAdminDictsIndexRoute: AdminAdminDictsIndexRoute,
   AdminAdminFileExplorerIndexRoute: AdminAdminFileExplorerIndexRoute,
   AdminAdminFilesIndexRoute: AdminAdminFilesIndexRoute,
   AdminAdminLogsIndexRoute: AdminAdminLogsIndexRoute,
-  AdminAdminMessagesIndexRoute: AdminAdminMessagesIndexRoute,
-  AdminAdminNewsIndexRoute: AdminAdminNewsIndexRoute,
   AdminAdminOperationLogsIndexRoute: AdminAdminOperationLogsIndexRoute,
   AdminAdminTunnelIndexRoute: AdminAdminTunnelIndexRoute,
   AdminAdminFileExplorerDownloadSplatRoute:
@@ -1125,19 +849,17 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   HealthRoute: HealthRoute,
-  MessagesRoute: MessagesRoute,
-  ApiAiChatRoute: ApiAiChatRoute,
   ApiMetricsRoute: ApiMetricsRoute,
-  DemoErrorHandlingRoute: DemoErrorHandlingRoute,
-  NewsSlugRoute: NewsSlugRoute,
+  BindIndexRoute: BindIndexRoute,
+  DevicesIndexRoute: DevicesIndexRoute,
   ForgotPasswordIndexRoute: ForgotPasswordIndexRoute,
   LoginIndexRoute: LoginIndexRoute,
-  NewsIndexRoute: NewsIndexRoute,
   RegisterIndexRoute: RegisterIndexRoute,
   FileRIdRoute: FileRIdRoute,
+  ApiTunnelBindPollRoute: ApiTunnelBindPollRoute,
+  ApiTunnelBindStartRoute: ApiTunnelBindStartRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

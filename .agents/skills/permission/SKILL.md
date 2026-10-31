@@ -28,10 +28,10 @@ admin_user ──► roles（jsonb string[]，可多角色）──► permissio
 ```ts
 // src/permissions/admin-permissions.ts
 {
-  code: "news:view",   // 权限码，格式 {module}:{action}
-  name: "查看新闻",     // 中文名称，在角色编辑页面展示
-  desc: "允许查看新闻列表和详情",  // 详细说明
-  group: "news",        // 分组，由 code 的 ":" 前缀自动推导
+  code: "dict:view",   // 权限码，格式 {module}:{action}
+  name: "查看字典",     // 中文名称，在角色编辑页面展示
+  desc: "允许查看字典列表和详情",  // 详细说明
+  group: "dict",        // 分组，由 code 的 ":" 前缀自动推导
 }
 ```
 
@@ -140,16 +140,16 @@ function AdminPage() {
 ```ts
 // 1. ** 超级通配符（root 用户）
 rolePermissions = ["**"];
-matchPermission(rolePermissions, "news:edit");  // ✅ true
+matchPermission(rolePermissions, "dict:edit");  // ✅ true
 
 // 2. 精确匹配
-rolePermissions = ["news:view", "news:edit"];
-matchPermission(rolePermissions, "news:edit");  // ✅ true
+rolePermissions = ["dict:view", "dict:edit"];
+matchPermission(rolePermissions, "dict:edit");  // ✅ true
 
 // 3. 分组通配符 module:*
-rolePermissions = ["news:*"];
-matchPermission(rolePermissions, "news:edit");  // ✅ true
-matchPermission(rolePermissions, "news:delete"); // ✅ true
+rolePermissions = ["dict:*"];
+matchPermission(rolePermissions, "dict:edit");  // ✅ true
+matchPermission(rolePermissions, "dict:delete"); // ✅ true
 matchPermission(rolePermissions, "admin:view");  // ❌ false（不同分组）
 ```
 

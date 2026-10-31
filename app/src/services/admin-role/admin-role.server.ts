@@ -1,7 +1,7 @@
 /**
  * 管理端角色管理：CRUD 操作
  */
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, like, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { adminRole } from "#/db/schema";
@@ -35,8 +35,8 @@ export type AdminRoleListParams = z.infer<typeof adminRoleListSchema>;
 function keywordCondition(keyword?: string) {
 	return keyword
 		? or(
-				ilike(adminRole.name, `%${keyword}%`),
-				ilike(adminRole.slug, `%${keyword}%`),
+				like(adminRole.name, `%${keyword}%`),
+				like(adminRole.slug, `%${keyword}%`),
 			)
 		: undefined;
 }

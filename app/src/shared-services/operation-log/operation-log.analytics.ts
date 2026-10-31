@@ -3,13 +3,13 @@
  * 与明细查询（operation-log.server）分离，独立承担分析类只读聚合
  */
 
-import { DEFAULT_TASK_TIME_ZONE, toDayRange } from "@fsdx/lib/date-format";
+import { toDayRange } from "@fsdx/lib/date-format";
 import {
 	and,
 	eq,
 	gte,
-	ilike,
 	inArray,
+	like,
 	lt,
 	type SQL,
 	type SQLWrapper,
@@ -80,19 +80,23 @@ export interface OperationLogAnalyticsResult {
 	};
 }
 
-/** 从 db.execute 结果中提取行数组（drizzle v1 返回 { rows } 结构） */
-function extractRows<T>(result: unknown): T[] {
-	return (result as { rows?: T[] }).rows ?? [];
-}
+/**
+ * 业务时区相对 UTC 的小时偏移
+ *
+ * 时间桶用 strftime 分组，它只接受固定小时偏移（没有命名时区概念），
+ * 故在此单点换算；换时区时与日期边界的业务时区一起改。
+ */
+const TZ_OFFSET_HOURS = 8;
 
 /** 时间桶表达式：按粒度在东八区分组，与埋点分析口径一致 */
 function timeBucketExpr(granularity: OperationAnalyticsGranularity): SQL {
-	const tzTime = sql`${operationLog.createdAt} AT TIME ZONE ${DEFAULT_TASK_TIME_ZONE}`;
-	if (granularity === "hour")
-		return sql`TO_CHAR(${tzTime}, 'YYYY-MM-DD HH24:00')`;
+	// createdAt 是 Unix 毫秒，strftime 需要秒
+	const epoch = sql`(${operationLog.createdAt} / 1000), 'unixepoch', '+${sql.raw(String(TZ_OFFSET_HOURS))} hours'`;
+	if (granularity === "hour") return sql`strftime('%Y-%m-%d %H:00', ${epoch})`;
 	if (granularity === "week")
-		return sql`TO_CHAR(DATE_TRUNC('week', ${tzTime}), 'YYYY-MM-DD')`;
-	return sql`TO_CHAR(${tzTime}, 'YYYY-MM-DD')`;
+		// 与 DATE_TRUNC('week') 同为周一起算：先前进到所在周的周日，再回退 6 天
+		return sql`strftime('%Y-%m-%d', ${epoch}, 'weekday 0', '-6 days')`;
+	return sql`strftime('%Y-%m-%d', ${epoch})`;
 }
 
 /** 通用筛选条件：时间窗口 + 可选模块/动作/操作人（操作人模糊匹配） */
@@ -108,9 +112,7 @@ function buildFilter(
 	if (query.module) conditions.push(eq(operationLog.module, query.module));
 	if (query.action) conditions.push(eq(operationLog.action, query.action));
 	if (query.operatorName) {
-		conditions.push(
-			ilike(operationLog.operatorName, `%${query.operatorName}%`),
-		);
+		conditions.push(like(operationLog.operatorName, `%${query.operatorName}%`));
 	}
 	return and(...conditions) ?? sql`TRUE`;
 }
@@ -144,20 +146,20 @@ async function getKpis(
 	moduleCount: number;
 }> {
 	const filter = buildFilter(start, end, query);
-	const result = await db.execute(sql`
-		SELECT COUNT(*)::int AS total,
-		       COUNT(DISTINCT COALESCE(${operationLog.operatorId}::text, ${operationLog.operatorName}))::int AS operators,
-		       COUNT(*) FILTER (WHERE ${inArray(operationLog.action, HIGH_RISK_ACTIONS)})::int AS high_risk,
-		       COUNT(DISTINCT ${operationLog.module})::int AS modules
-		  FROM ${operationLog}
-		 WHERE ${filter}
-	`);
-	const row = extractRows<{
+	const rows = await db.all<{
 		total: number;
 		operators: number;
 		high_risk: number;
 		modules: number;
-	}>(result)[0];
+	}>(sql`
+		SELECT COUNT(*) AS total,
+		       COUNT(DISTINCT COALESCE(${operationLog.operatorId}, ${operationLog.operatorName})) AS operators,
+		       COUNT(*) FILTER (WHERE ${inArray(operationLog.action, HIGH_RISK_ACTIONS)}) AS high_risk,
+		       COUNT(DISTINCT ${operationLog.module}) AS modules
+		  FROM ${operationLog}
+		 WHERE ${filter}
+	`);
+	const row = rows[0];
 	return {
 		total: Number(row?.total ?? 0),
 		operators: Number(row?.operators ?? 0),
@@ -178,16 +180,18 @@ async function getTrend(
 		query.breakdown === "module"
 			? sql`${operationLog.module}`
 			: sql`${operationLog.action}`;
-	const result = await db.execute(sql`
-		SELECT ${bucket} AS bucket, ${series} AS series, COUNT(*)::int AS value
+	const rows = await db.all<{
+		bucket: string;
+		series: string;
+		value: number;
+	}>(sql`
+		SELECT ${bucket} AS bucket, ${series} AS series, COUNT(*) AS value
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY bucket, series
 		 ORDER BY bucket, series
 	`);
-	return extractRows<{ bucket: string; series: string; value: number }>(
-		result,
-	).map((row) => ({
+	return rows.map((row) => ({
 		date: row.bucket,
 		value: Number(row.value ?? 0),
 		series: row.series,
@@ -203,15 +207,15 @@ async function getDistribution(
 ): Promise<{ name: string; count: number }[]> {
 	const filter = buildFilter(start, end, query);
 	const col = column === "action" ? operationLog.action : operationLog.module;
-	const result = await db.execute(sql`
-		SELECT ${col} AS name, COUNT(*)::int AS count
+	const rows = await db.all<{ name: string; count: number }>(sql`
+		SELECT ${col} AS name, COUNT(*) AS count
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY ${col}
 		 ORDER BY count DESC
 		 LIMIT 20
 	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));
@@ -224,15 +228,15 @@ async function getTopOperators(
 	query: OperationLogAnalyticsQuery,
 ): Promise<{ name: string; count: number }[]> {
 	const filter = buildFilter(start, end, query);
-	const result = await db.execute(sql`
-		SELECT ${operationLog.operatorName} AS name, COUNT(*)::int AS count
+	const rows = await db.all<{ name: string; count: number }>(sql`
+		SELECT ${operationLog.operatorName} AS name, COUNT(*) AS count
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY ${operationLog.operatorName}
 		 ORDER BY count DESC
 		 LIMIT 10
 	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));
@@ -252,16 +256,17 @@ export async function getOperationActionCounts(
 
 	const start = toDayRange(startDate).start;
 	const end = toDayRange(endDate).end;
-	const result = await db.execute(sql`
-		SELECT ${operationLog.action} AS name, COUNT(*)::int AS count
+	// 裸 sql 不经过列编码器：时间参数必须显式转毫秒，否则 node:sqlite 无法绑定 Date
+	const rows = await db.all<{ name: string; count: number }>(sql`
+		SELECT ${operationLog.action} AS name, COUNT(*) AS count
 		  FROM ${operationLog}
-		 WHERE ${operationLog.createdAt} >= ${start}
-		   AND ${operationLog.createdAt} < ${end}
+		 WHERE ${operationLog.createdAt} >= ${start.getTime()}
+		   AND ${operationLog.createdAt} < ${end.getTime()}
 		   AND ${inArray(operationLog.action, actions)}
 		 GROUP BY ${operationLog.action}
 		 ORDER BY count DESC
 	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));

@@ -1,25 +1,39 @@
 /**
- * 端到端验证的前置数据准备：创建一个 root 管理员，并签发一个设备注册码。
+ * 端到端验证的前置数据准备：创建一个 root 管理员、一个客户端用户，并**走生产路径**
+ * 绑定一台设备。
  *
- * 输出 JSON 到 stdout，供 shell 脚本读取：
- *   { adminCookie, enrollCode, publicHost }
+ * 输出 JSON 到 argv 指定的文件，供 shell 脚本读取：
+ *   { adminCookie, clientUserId, clientUserToken, deviceId, deviceKey }
  *
- * 之所以用脚本直接写库而不是走 HTTP：管理端初始化接口需要一整套表单与会话，
+ * ## 为什么不再签发注册码
+ *
+ * 插件接入只有一条通道：设备码绑定（`startBind → approveBind → pollBind`）。
+ * 本脚本直接 import 同一批服务函数，因此造出来的设备与真实用户绑出来的**完全等价**
+ * （同一张表、同样归属、同样的密钥格式），不需要任何旁路端点。
+ *
+ * 之所以用脚本直接写库而不是走 HTTP：管理端初始化与浏览器登录需要一整套表单，
  * 而这些数据在这里只是验证的起点，不是被测对象。
  */
 
+import { writeFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { COOKIE_NAMES } from "../src/constants/cookie-names.ts";
 import { db } from "../src/db/index.ts";
-import { adminUser, tunnelDevice } from "../src/db/schema/index.ts";
-import { issueEnrollCode } from "../src/services/tunnel/tunnel-device.server.ts";
+import { adminUser, clientUser } from "../src/db/schema/index.ts";
+import {
+	approveBind,
+	pollBind,
+	startBind,
+} from "../src/services/tunnel/tunnel-bind.server.ts";
 import { createJwt } from "../src/shared-services/jwt/index.ts";
 import { logger } from "../src/shared-services/logger/index.ts";
-import { COOKIE_NAMES } from "../src/constants/cookie-names.ts";
 
-const publicHost = process.env.E2E_PUBLIC_HOST ?? "dev.example";
 const username = process.env.E2E_ADMIN_USER ?? "e2e-admin";
 const password = process.env.E2E_ADMIN_PASS ?? "e2e-password-123";
+const clientUsername = process.env.E2E_CLIENT_USER ?? "e2e-client";
+const clientPassword = process.env.E2E_CLIENT_PASS ?? "e2e-client-password";
+const deviceName = process.env.E2E_DEVICE_NAME ?? "e2e-machine";
 
 const jwtSecret = process.env.JWT_SECRET;
 if (jwtSecret === undefined || jwtSecret === "") {
@@ -86,31 +100,87 @@ const token = await jwt.signToken({
 });
 const adminCookie = `${COOKIE_NAMES.ADMIN_TOKEN}=${token}`;
 
-// 清理上一次验证留下的设备：publicHost 上有「未删除唯一」约束，
-// 残留会让本次注册必然失败，使验证不可重复。只清理本验证用的 authority。
-await db
-	.update(tunnelDevice)
-	.set({ deletedAt: new Date(), status: "revoked" })
-	.where(and(eq(tunnelDevice.publicHost, publicHost), isNull(tunnelDevice.deletedAt)));
+/**
+ * 取（或建）验证用的客户端用户。
+ *
+ * 复用而不是新建：客户端用户表有唯一用户名/邮箱约束，反复建会撞约束；
+ * 设备归属只要求「有一个真实账号」，不需要每次都是新账号。
+ *
+ * 已存在时**重置密码**为验证口令——与 root 不同，这个账号是本脚本自己
+ * 用的命名空间（`e2e-client`），不会命中正式用户；若不重置，上一次运行留下的
+ * 随机口令会让本次登录失败。
+ */
+async function ensureClientUser(): Promise<string> {
+	const [existing] = await db
+		.select({ id: clientUser.id })
+		.from(clientUser)
+		.where(eq(clientUser.username, clientUsername))
+		.limit(1);
 
-// 签发一个设备注册码（一次性、短时）。
-const issued = await issueEnrollCode({
-	expectedName: "e2e-machine",
-	publicHost,
-	ttlMinutes: 10,
-	createdBy: adminId,
+	if (existing !== undefined) {
+		await db
+			.update(clientUser)
+			.set({
+				passwordHash: await bcrypt.hash(clientPassword, 10),
+				status: "active",
+				deletedAt: null,
+			})
+			.where(eq(clientUser.id, existing.id));
+		return existing.id;
+	}
+
+	const [created] = await db
+		.insert(clientUser)
+		.values({
+			username: clientUsername,
+			email: `${clientUsername}@example.invalid`,
+			passwordHash: await bcrypt.hash(clientPassword, 10),
+			clientRoleIds: [],
+			status: "active",
+			emailVerified: true,
+		})
+		.returning({ id: clientUser.id });
+	if (created === undefined) throw new Error("创建客户端用户失败");
+	return created.id;
+}
+
+const clientUserId = await ensureClientUser();
+
+// 直接签一份客户端 JWT（与登录接口同一套 jwt 实例与载荷）。
+// 不走 `clientLogin`：它会连带加载 captcha 模块，而后者读 `import.meta.env.DEV`，
+// 在纯 tsx 环境下不存在。探针要的只是「一个已登录的客户端用户」这个身份。
+const clientUserToken = await jwt.signToken({
+	userId: clientUserId,
+	username: clientUsername,
+	userType: "client",
 });
 
-// 写到 argv 指定的文件而不是 stdout：应用日志也走 stdout，
-// 混在一起会让调用方难以可靠地取出 JSON。
+// 走生产路径绑一台设备：插件申请码 → 用户批准 → 插件领取密钥。
+const started = await startBind({ deviceName, platform: process.platform });
+const approved = await approveBind(started.code, clientUserId);
+if (!approved) throw new Error("批准设备绑定失败");
+const claimed = await pollBind(started.code);
+if (claimed.state !== "approved") {
+	throw new Error(`领取设备密钥失败：${claimed.state}`);
+}
+
+logger.info({ deviceId: claimed.deviceId }, "验证用设备已绑定");
+
 const outPath = process.argv[2];
 if (outPath === undefined || outPath === "") {
 	throw new Error("用法：tsx scripts/e2e-seed.ts <输出文件路径>");
 }
-const { writeFileSync } = await import("node:fs");
 writeFileSync(
 	outPath,
-	JSON.stringify({ adminCookie, enrollCode: issued.code, publicHost, adminId }),
+	JSON.stringify({
+		adminCookie,
+		adminId,
+		clientUserId,
+		clientUserToken,
+		clientUsername,
+		deviceId: claimed.deviceId,
+		deviceKey: claimed.deviceKey,
+	}),
 	{ encoding: "utf8", mode: 0o600 },
 );
 

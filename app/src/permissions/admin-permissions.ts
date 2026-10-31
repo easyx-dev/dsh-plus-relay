@@ -19,42 +19,6 @@ function definePermission<C extends string, N extends string, D extends string>(
 }
 
 export const ADMIN_PERMISSIONS = {
-	// 新闻管理
-	NEWS_VIEW: definePermission(
-		"news:view",
-		"查看新闻",
-		"允许查看新闻列表和详情",
-	),
-	NEWS_CREATE: definePermission(
-		"news:create",
-		"创建新闻",
-		"允许创建新的新闻文章",
-	),
-	NEWS_EDIT: definePermission(
-		"news:edit",
-		"编辑新闻",
-		"允许编辑已有新闻的内容",
-	),
-	NEWS_DELETE: definePermission(
-		"news:delete",
-		"删除新闻",
-		"允许删除新闻（软删除）",
-	),
-	NEWS_PUBLISH: definePermission(
-		"news:publish",
-		"发布新闻",
-		"允许发布、归档等状态变更操作",
-	),
-	NEWS_EXPORT: definePermission(
-		"news:export",
-		"导出新闻",
-		"允许将新闻数据导出为 CSV 或 JSON 文件",
-	),
-	NEWS_IMPORT: definePermission(
-		"news:import",
-		"导入新闻",
-		"允许从 JSON 文件导入新闻数据",
-	),
 	// 管理员管理
 	ADMIN_VIEW: definePermission(
 		"admin:view",
@@ -217,11 +181,6 @@ export const ADMIN_PERMISSIONS = {
 		"允许修改文件属性（如转为永久存储）",
 	),
 	FILE_DELETE: definePermission("file:delete", "删除文件", "允许删除文件"),
-	FILE_PROCESS: definePermission(
-		"file:process",
-		"图片处理",
-		"允许对文件库中的图片进行压缩、裁切并覆盖原图",
-	),
 	// 文件资源管理器
 	FILE_EXPLORER_VIEW: definePermission(
 		"file-explorer:view",
@@ -283,27 +242,11 @@ export const ADMIN_PERMISSIONS = {
 		"管理元数据",
 		"允许新增、编辑、删除元事件和元属性",
 	),
-	// 消息管理
-	MESSAGE_VIEW: definePermission(
-		"message:view",
-		"查看消息",
-		"允许查看全部用户消息列表",
-	),
-	MESSAGE_SEND: definePermission(
-		"message:send",
-		"发送消息",
-		"允许向管理端或客户端用户发送消息",
-	),
-	MESSAGE_DELETE: definePermission(
-		"message:delete",
-		"删除消息",
-		"允许删除任意用户消息",
-	),
 	// 翻译管理
 	TRANSLATION_VIEW: definePermission(
 		"translation:view",
 		"查看翻译",
-		"允许查看 UI 翻译和实体字段翻译",
+		"允许查看 UI 翻译",
 	),
 	TRANSLATION_MANAGE: definePermission(
 		"translation:manage",
@@ -320,43 +263,16 @@ export const ADMIN_PERMISSIONS = {
 		"导入翻译",
 		"允许从 JSON 文件导入翻译数据",
 	),
-	// AI 功能
-	AI_TEST: definePermission(
-		"ai:test",
-		"AI 测试",
-		"允许使用 AI 模型测试页面进行模型调用测试",
-	),
-	AI_CHAT: definePermission(
-		"ai:chat",
-		"AI 对话",
-		"允许使用通用 AI 流式对话能力（供 AI 富编辑器等业务模块调用）",
-	),
-	AI_PROVIDER_MANAGE: definePermission(
-		"ai:provider",
-		"AI 厂商管理",
-		"允许新增、编辑、删除 AI 厂商配置（ai_providers）",
-	),
 	// 隧道设备
 	TUNNEL_VIEW: definePermission(
 		"tunnel:view",
 		"查看隧道设备",
 		"允许查看已授权的隧道设备列表与在线状态",
 	),
-	TUNNEL_ENROLL: definePermission(
-		"tunnel:enroll",
-		"签发设备注册码",
-		"允许生成一次性设备注册码，用于在目标机上接入新设备",
-	),
 	TUNNEL_MANAGE: definePermission(
 		"tunnel:manage",
 		"管理隧道设备",
 		"允许停用、吊销设备，以及立即断开在线隧道",
-	),
-	// 示例 / 测试
-	DEMO_VIEW: definePermission(
-		"demo:view",
-		"示例页访问",
-		"允许访问管理端示例 / 测试页面",
 	),
 } as const;
 

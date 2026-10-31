@@ -3,19 +3,16 @@
  * 顶栏由 AdminPageContent 组件在每个页面中提供
  */
 import {
-	BellOutlined,
 	LogoutOutlined,
 	MenuFoldOutlined,
 	MenuUnfoldOutlined,
 	MoonOutlined,
 	SunOutlined,
 } from "@ant-design/icons";
-import type { ThemeMode } from "@fsdx/ui-ssr/theme";
-import { Link } from "@tanstack/react-router";
-import { Avatar, Badge, Button, Divider, Flex, Popover, Tooltip } from "antd";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import type { ThemeMode } from "@fsdx/ui-spa/theme";
+import { Avatar, Button, Divider, Flex, Popover, Tooltip } from "antd";
+import { type ReactNode, useEffect, useState } from "react";
 import { logoutSFn } from "#/services/admin-auth/admin-auth.functions";
-import { getAdminUnreadCountSFn } from "#/services/message/message.functions";
 import { sfnUnwrap } from "#/utils/sfn-error";
 import { useAdminAuth } from "./AdminAuthProvider";
 import { AdminLogo } from "./AdminLogo";
@@ -32,29 +29,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 	const { mode, setMode, isDark } = useAdminTheme();
 	const { user } = useAdminAuth();
 
-	/** 未读消息数（30 秒轮询） */
-	const [unreadCount, setUnreadCount] = useState(0);
-
-	/** 拉取未读消息数（轮询辅助信息，失败静默） */
-	const fetchUnreadCount = useCallback(async () => {
-		if (!user) return;
-		const [count] = await sfnUnwrap(getAdminUnreadCountSFn(), { silent: true });
-		if (count !== null) setUnreadCount(count);
-	}, [user]);
-
-	useEffect(() => {
-		if (!user) {
-			setUnreadCount(0);
-			return;
-		}
-		fetchUnreadCount();
-		const timer = setInterval(fetchUnreadCount, 30000);
-		return () => clearInterval(timer);
-	}, [user, fetchUnreadCount]);
-
 	const handleLogout = async () => {
 		const [, err] = await sfnUnwrap(logoutSFn());
 		if (err) return;
+		// relay 应用在根上（隧道只占 /d/<id>），直接用绝对路径即可。
 		window.location.href = "/admin/login";
 	};
 
@@ -83,28 +61,23 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
 	return (
 		<div className="flex h-screen overflow-hidden bg-background">
-			{/* 侧边栏 */}
 			<aside
 				className={`flex flex-col border-r border-border bg-sidebar transition-all duration-300 ${
 					collapsed ? "w-16" : "w-50"
 				}`}
 			>
-				{/* Logo 区域 */}
-				<div className="flex h-14 shrink-0 items-center border-b border-border px-3 overflow-hidden">
+				<div className="flex h-14 shrink-0 items-center overflow-hidden border-b border-border px-3">
 					<AdminLogo height={36} />
 					{!collapsed && (
-						<span className="ml-2 text-sm font-semibold text-sidebar-primary whitespace-nowrap">
+						<span className="ml-2 whitespace-nowrap text-sm font-semibold text-sidebar-primary">
 							{siteName}
 						</span>
 					)}
 				</div>
 
-				{/* 导航菜单 */}
 				<AdminNav collapsed={collapsed} />
 
-				{/* 底部操作区 */}
 				<div className="shrink-0 border-t border-border px-2 py-3">
-					{/* Row 1: 折叠 + 主题切换（纯图标） */}
 					<div
 						className={`mb-2 flex items-center gap-1 ${collapsed ? "flex-col" : "justify-center"}`}
 					>
@@ -124,24 +97,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 								icon={isDark ? <MoonOutlined /> : <SunOutlined />}
 							/>
 						</Tooltip>
-						{/* 消息中心铃铛（未读角标 + 跳转） */}
-						<Tooltip title="我的消息">
-							<Badge count={unreadCount} size="small">
-								<Link to="/admin/messages">
-									<Button type="text" icon={<BellOutlined />} />
-								</Link>
-							</Badge>
-						</Tooltip>
 					</div>
 
-					{/* Row 2: 用户块（hover Popover） */}
 					{user && (
 						<Popover
 							trigger="hover"
 							placement="rightBottom"
 							content={
 								<div className="w-56">
-									{/* 用户信息卡片 */}
 									<div className="flex items-center gap-3 pb-1">
 										<Avatar
 											src={user.avatar ?? undefined}
@@ -160,7 +123,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 										</div>
 									</div>
 									<Divider size="small" />
-									{/* 退出登录 */}
 									<Flex justify="flex-end" align="center">
 										<Button type="link" onClick={handleLogout} danger>
 											<LogoutOutlined />
@@ -170,7 +132,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 								</div>
 							}
 						>
-							{/* 触发区 */}
 							<div
 								className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-sidebar-accent ${
 									collapsed ? "justify-center" : ""

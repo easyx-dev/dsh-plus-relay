@@ -12,18 +12,17 @@ description: >
 | 目录 | 定位 | 示例 |
 |------|------|------|
 | `packages/lib/` | 纯逻辑库（同构工具 + 通用非单例基础设施，**可原样移植到其他项目**） | `@fsdx/lib/cache`、`@fsdx/lib/ms`、`@fsdx/lib/semaphore` |
-| `packages/ui-ssr/` | shadcn 基础组件（前台 SSR） | `@fsdx/ui-ssr/ui`、`@fsdx/ui-ssr/theme` |
-| `packages/ui-spa/` | antd 管理端组件（antd 单实例） | `@fsdx/ui-spa/table`、`@fsdx/ui-spa/upload` |
+| `packages/ui-spa/` | antd 组件库（两端共用，antd 单实例） | `@fsdx/ui-spa/table`、`@fsdx/ui-spa/upload`、`@fsdx/ui-spa/theme`、`@fsdx/ui-spa/form` |
 | `src/shared-services/` | 应用级基础设施单例壳 + 系统级共享域（读 env / 引 logger / 需全局态；**非通用共享桶**） | `src/shared-services/logger`、`src/shared-services/jwt`、`src/shared-services/metrics` |
-| `src/services/` | 领域服务层（`server` 业务逻辑 + `schemas` zod + `cache` + `types`）+ 跨端共享 SFn | `src/services/news/`、`src/shared-services/query/`、`src/services/admin-auth/` |
+| `src/services/` | 领域服务层（`server` 业务逻辑 + `schemas` zod + `cache` + `types`）+ 跨端共享 SFn | `src/services/tunnel/`、`src/services/admin-auth/`、`src/services/file/` |
 | `src/constants/` | 项目级常量 | `src/constants/editor-types.ts` |
 | `src/validators/` | 跨模块共享的 zod schema | `src/validators/common.schemas.ts` |
 | `src/types/` | 跨模块共享类型 | `src/types/query.ts` |
 | `src/utils/` | app 同构工具（无状态或仅轻量模块内状态，client / server 皆可引用） | `src/utils/sfn-error.ts`、`src/utils/error-utils/`、`src/utils/custom-head.ts` |
 | `src/middleware/` | 请求级中间件（鉴权/权限/locale/错误日志） | `src/middleware/admin-auth.ts` |
-| `src/routes/` | 路由层（页面 + UI 组件 + 就近 SFn + beforeLoad 守卫） | `src/routes/admin/_admin/news/` |
+| `src/routes/` | 路由层（页面 + UI 组件 + 就近 SFn + beforeLoad 守卫） | `src/routes/admin/_admin/tunnel/` |
 
-**依赖方向**：`routes → services → (lib 基础库) → db`，服务层不得反向依赖表现层——`services/**` **禁止** import `routes/**`（含路由 `-mods/`、路由组件与路由局部 schema）；services 的上游仅限表现层入口（routes / middleware / bootstrap / lib SDK）与服务间协作（如 `logCrud`、`query-utils`）。`src/shared-services/` 禁止引入业务逻辑。`services/<module>/` 是领域服务层的归属：`server`（业务逻辑/DB）+ `schemas`（zod 单一来源，server 用 `z.infer` 派生）+ `cache` + `types`；跨端共享的 SFn（auth/captcha/track/message/...）也可留在 services。`routes/**/-mods/` 放 UI 组件与**就近的 SFn**（SFn + 路由局部 schema 随页面），页面通过 SFn 调服务层，禁止直接 import `*.server.ts`。
+**依赖方向**：`routes → services → (lib 基础库) → db`，服务层不得反向依赖表现层——`services/**` **禁止** import `routes/**`（含路由 `-mods/`、路由组件与路由局部 schema）；services 的上游仅限表现层入口（routes / middleware / bootstrap / lib SDK）与服务间协作（如 `logCrud`、`query-utils`）。`src/shared-services/` 禁止引入业务逻辑。`services/<module>/` 是领域服务层的归属：`server`（业务逻辑/DB）+ `schemas`（zod 单一来源，server 用 `z.infer` 派生）+ `cache` + `types`；跨端共享的 SFn（auth/captcha/track/...）也可留在 services。`routes/**/-mods/` 放 UI 组件与**就近的 SFn**（SFn + 路由局部 schema 随页面），页面通过 SFn 调服务层，禁止直接 import `*.server.ts`。
 
 **归属判定（按性质，不默认 shared-services）**：
 
@@ -31,8 +30,7 @@ description: >
 |------|------|
 | 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立） | `@fsdx/lib` |
 | 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用） | `src/utils/` |
-| shadcn 组件 / antd 组件 | `@fsdx/ui-ssr` / `@fsdx/ui-spa` |
-| AI 富文本工作台 / 图片处理 | 外部 npm 包 `@easyx/ai-rich-editor` / `@easyx/image-toolkit`（不在本仓库维护） |
+| UI 组件（两端共用） | `@fsdx/ui-spa`（全端统一 antd，禁止第二套组件库） |
 | app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态） | `src/shared-services/` |
 | **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源） | 仅单一业务消费 → `services/<module>/` 内部文件；跨业务共享 → `src/shared-services/` |
 | 业务逻辑 / 领域服务 | `src/services` 或路由层 |
@@ -41,7 +39,7 @@ description: >
 
 `shared-services` **不是「凡多处引用即入」的通用共享桶**：app 同构工具、无状态 helper 一律归 `src/utils/`（如客户端 SFn 错误处理 `#/utils/sfn-error`）。
 
-> 每个子包的导出清单与边界见 [core](../../../packages/lib/README.md) / [ui-ssr](../../../packages/ui-ssr/README.md) / [ui-spa](../../../packages/ui-spa/README.md)。
+> 每个子包的导出清单与边界见 [core](../../../packages/lib/README.md) / [ui-spa](../../../packages/ui-spa/README.md)。
 
 ## 基础设施
 

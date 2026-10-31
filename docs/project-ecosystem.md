@@ -9,7 +9,7 @@
 
 fsdx-web 承担**双重角色**：
 
-1. **独立产品**：内置双端认证、埋点、审计、国际化、文件存储等基础设施，并附 news（新闻）业务示例，可独立部署运行；
+1. **独立产品**：内置双端认证、埋点、审计、国际化、文件存储等基础设施，并承载把内网 DSH 转发到浏览器的隧道链路，可独立部署运行；
 2. **基座模板（upstream）**：以本项目为模板二次开发衍生项目（downstream），并在两者之间双向吸收最佳实践与缺陷修复，实现互相整合进化。
 
 > 衍生项目清单以实际仓库为准（当前：bom-easy）。新增衍生项目时同步登记到第 7 节。
@@ -23,13 +23,13 @@ fsdx-web 承担**双重角色**：
 ### 2.1 层次判定
 
 - **基建层**：`@fsdx/lib` 库、认证/RBAC/权限、缓存、埋点、审计、i18n、文件存储、日志、错误处理、部署/CI、UI 基础组件、测试基础设施、文档体系本身、命名面收敛化改造。
-- **业务层**：业务示例模块（news）、具体业务表/字段、具体业务路由、示例内容。注：dict / files · file-explorer / messages / config / translations / track / operation-logs / ai-providers / demo 等均为基建能力，非业务示例；其中 AI 富文本（`@easyx/ai-rich-editor`）与图片处理（`@easyx/image-toolkit`）已抽离为独立 npm 包，宿主侧接入代码属基建能力。
+- **业务层**：relay 特有的隧道与设备域（`src/tunnel/`、`services/tunnel/`、`routes/devices`、`routes/bind`）、具体业务表/字段与示例内容。注：dict / files · file-explorer / config / translations / track / operation-logs / 系统监控等均为基建能力；`@easyx/image-toolkit` 仅以服务端根入口用于上传嗅探。
 
 ### 2.2 性质判定
 
 命中任一「是」即为基建，可跨项目流通：
 
-1. 脱离本项目的业务示例是否依然成立（把 news/dict 删掉它还能跑吗）？
+1. 脱离本项目的隧道与设备域是否依然成立（把 tunnel/dict 删掉它还能跑吗）？
 2. 是否不依赖任何具体业务表/字段/路由？
 3. 是否对所有衍生系统都有价值？
 4. 是否仅为缺陷修复且不引入业务语义？

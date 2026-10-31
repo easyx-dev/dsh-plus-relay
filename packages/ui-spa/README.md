@@ -1,12 +1,12 @@
 # @fsdx/ui-spa
 
-antd 管理端组件库，面向数据密集型后台场景（表单、表格、上传、编辑器）。antd 为 peerDependency，宿主应用提供唯一实例。
+antd 组件库，面向管理端与客户端门户的共用基础组件（表格、表单辅助、上传、编辑器、主题与静态方法桥接）。antd 为 peerDependency，宿主应用提供唯一实例。
 
 ## 定位与边界
 
 | 项 | 约定 |
 |----|------|
-| 使用场景 | 管理端 `/admin/*` 页面 |
+| 使用场景 | 管理端 `/admin/*` 与客户端门户共用基础组件 |
 | antd 单实例 | antd 声明为 peerDependency，宿主提供唯一实例；`antd-static` 桥接必须在宿主 `<App>` 上下文内工作，双实例会导致 message/modal 脱离 ConfigProvider |
 | 样式 | 直角风格（`borderRadius: 0`）、统一语义令牌（`--s-*`），同 AGENTS.md 视觉约定 |
 | 依赖 | `@fsdx/lib`、`@monaco-editor/react`；peer：`antd` / `@ant-design/icons` / `@tanstack/react-router` / `dayjs` / `monaco-editor` / `@easyx/editor` |
@@ -28,11 +28,10 @@ antd 管理端组件库，面向数据密集型后台场景（表单、表格、
 ## 使用约束
 
 1. **禁止静态 `import { message } from "antd"`**：antd 静态函数会创建独立 React root，脱离 `<StyleProvider layer>` 与 ConfigProvider 主题（暗色算法、品牌色不生效，且未分层样式会压制 `@layer`）。`message` / `modal` / `notification` 统一从 `@fsdx/ui-spa/antd-static` 导入。
-2. **调用时机**：`AntdStaticBridge` 实例在 `<App>` 挂载后才捕获，调用必须发生在渲染完成后的交互/副作用（事件处理、useEffect）中；路由 loader / beforeLoad 等早于 App 挂载阶段调用会抛错（宁抛错不静默）。
+2. **调用时机**：`AntdStaticBridge` 实例在 `<App>` 挂载后才捕获，调用必须发生在渲染完成后的交互/副作用（事件处理、useEffect）中；路由 loader / beforeLoad 等早于 App 挂载阶段调用会抛错（宁抛错不静默）。例外是运行时**反射型属性**（`then` / `Symbol.toStringTag` / `Symbol.iterator` 等）：它们不是"调用静态方法"，未挂载时返回 `undefined`，否则 React Refresh 的类型探测与 `await` 的 thenable 判定会被这层代理打断。
 3. **宿主集成**：上传与文件库组件不直接调 SFn，由宿主注入回调（如 `uploadFileSFn` / `getFileListSFn`）。
 
 ## 相关文档
 
 - 纯逻辑底座：[@fsdx/lib](../lib/README.md)
-- shadcn 前台组件库：[@fsdx/ui-ssr](../ui-ssr/README.md)
 - 应用层架构、组件选型与视觉令牌约定：[docs/architecture-overview.md](../../docs/architecture-overview.md)、[AGENTS.md](../../AGENTS.md)

@@ -7,7 +7,7 @@
 
 ## 生产环境部署
 
-生产部署由独立子仓库 [fsdx-deploy](https://github.com/easyx-dev/fsdx-deploy.git) 承载（主仓库 `deploy/` 子模块）：生产 compose（内置 PostgreSQL）、一键部署/更新、备份/恢复、迁移预检脚本与运维手册。
+生产部署由独立子仓库 [fsdx-deploy](https://github.com/easyx-dev/fsdx-deploy.git) 承载（主仓库 `deploy/` 子模块）：生产 compose、一键部署/更新、备份/恢复、迁移预检脚本与运维手册。数据库为 SQLite 单文件（默认 `data/data.db`），与应用数据同处一个挂载卷，**不再需要独立的数据库容器**。
 
 - **部署运维手册**（首次部署 / 升级流程 / 回滚 / 定期备份 cron）→ 子仓库 [`deploy/README.md`](../deploy/README.md)
 - 主仓库保留镜像构建（见下文「镜像构建」）与开发环境 compose；生产编排与部署脚本不再在此重复维护
@@ -74,7 +74,7 @@ TanStack Start SSR / Server Functions
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
-| `DATABASE_URL` | PostgreSQL 连接字符串 | —（必填） |
+| `DATABASE_URL` | SQLite 数据库文件路径（如 `./data/data.db`；容器内为 `/app/data/data.db`） | —（必填） |
 | `JWT_SECRET` | HS256 签名密钥 | —（必填） |
 | `LOG_LEVEL` | 日志级别 | `info` |
 | `STORAGE_DIR` | 文件存储目录（上传文件 + 日志） | `.tmp` |
@@ -231,7 +231,7 @@ process.on("SIGQUIT", gracefulShutdown);
 
 - **架构假设单实例**：内存缓存、埋点频控、`BatchWriter` 缓冲、本地文件存储、cron 定时任务均为进程内/本机实现，多实例部署会导致缓存不一致、定时任务重复执行、埋点缓冲各实例分散。
 - **崩溃丢数据窗口**：埋点事件与操作日志的 `BatchWriter` 缓冲（5 秒 / 100 条窗口）在进程被 kill -9 或崩溃时丢失；优雅关闭（SIGTERM/SIGINT/SIGQUIT）会强制刷新。
-- **fire-and-forget 通知不持久**：邮件 / 短信 / AI 翻译为触发即忘，无持久队列，进程退出即丢失未完成的发送任务。
+- **fire-and-forget 通知不持久**：邮件 / 短信为触发即忘，无持久队列，进程退出即丢失未完成的发送任务。
 - **扩容路径**：真正横向扩容前需先外部化状态——Redis 承载缓存与分布式限流、消息队列承载埋点/任务投递、对象存储承载文件、集中式日志。
 
 ---
@@ -253,7 +253,7 @@ initSystem() 在事务中执行:
     ├── 再次校验 is_root (防并发)
     ├── INSERT role (超级管理员, permissions: ["**"])
     ├── INSERT admin_user (is_root=true)
-    └── INSERT system_config (站点名、SMTP、AI)
+    └── INSERT system_config（站点名、SMTP、短信）
     ↓
 刷新配置缓存 → 跳转 /admin/login
 ```

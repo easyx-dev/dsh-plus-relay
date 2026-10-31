@@ -7,7 +7,6 @@ import dayjs from "dayjs";
 import { eq, inArray, type SQL, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { trackEvent as trackEventTable, trackPropertyMeta } from "#/db/schema";
-import { extractRows } from "#/shared-services/query/query-utils.server";
 import type {
 	AnalyticsDelta,
 	DimensionDistributionItem,
@@ -22,24 +21,42 @@ import { ANALYTICS_DIMENSION_KEYS } from "./track.types";
 /** 指标聚合表达式：metric=users 按用户/会话去重 */
 function metricAggExpr(metric: "count" | "users"): SQL {
 	return metric === "users"
-		? sql`COUNT(DISTINCT COALESCE(${trackEventTable.userId}::text, ${trackEventTable.sessionId}))`
+		? sql`COUNT(DISTINCT COALESCE(${trackEventTable.userId}, ${trackEventTable.sessionId}))`
 		: sql`COUNT(*)`;
+}
+
+/** 业务时区相对 UTC 的小时偏移（东八区 = +8） */
+const TZ_HOURS = 8;
+
+/** 时间列（Unix 毫秒）在业务时区下的 `unixepoch` 基准表达式 */
+function localEpochExpr(): SQL {
+	return sql`(${trackEventTable.time} / 1000), 'unixepoch', '+${sql.raw(String(TZ_HOURS))} hours'`;
+}
+
+/**
+ * 把属性 key 拼成 JSON path
+ *
+ * JSON path 不能作为绑定参数传给 `json_extract`，必须内联进 SQL 文本；
+ * 调用方（breakdown / 固定维度 key）均已过元属性白名单校验。
+ */
+function jsonPath(key: string): string {
+	return `$.${key}`;
 }
 
 /** 时间桶表达式：按粒度格式化（统一东八区） */
 function timeBucketExpr(granularity: "hour" | "day" | "week"): SQL {
-	const tzTime = sql`${trackEventTable.time} AT TIME ZONE 'Asia/Shanghai'`;
-	if (granularity === "hour")
-		return sql`TO_CHAR(${tzTime}, 'YYYY-MM-DD HH24:00')`;
+	const epoch = localEpochExpr();
+	if (granularity === "hour") return sql`strftime('%Y-%m-%d %H:00', ${epoch})`;
 	if (granularity === "week")
-		return sql`TO_CHAR(DATE_TRUNC('week', ${tzTime}), 'YYYY-MM-DD')`;
-	return sql`TO_CHAR(${tzTime}, 'YYYY-MM-DD')`;
+		// 与 DATE_TRUNC('week') 同为周一起算：先前进到所在周的周日，再回退 6 天
+		return sql`strftime('%Y-%m-%d', ${epoch}, 'weekday 0', '-6 days')`;
+	return sql`strftime('%Y-%m-%d', ${epoch})`;
 }
 
 /** 趋势分组列：有拆解维度时按属性值分组，否则按事件名 */
 function seriesExpr(breakdown?: string): SQL {
 	return breakdown
-		? sql`COALESCE(${trackEventTable.properties}->>(${breakdown}::text), '未知')`
+		? sql`COALESCE(json_extract(${trackEventTable.properties}, ${jsonPath(breakdown)}), '未知')`
 		: sql`${trackEventTable.name}`;
 }
 
@@ -81,7 +98,7 @@ function addBucket(date: Date, granularity: "hour" | "day" | "week"): Date {
 	return new Date(date.getTime() + step);
 }
 
-/** 东八区格式化为与 SQL TO_CHAR 同源的时间桶标签 */
+/** 东八区格式化为与 SQL strftime 同源的时间桶标签 */
 function formatBucket(
 	date: Date,
 	granularity: "hour" | "day" | "week",
@@ -149,18 +166,18 @@ async function getAnalyticsKpis(
 	end: Date,
 	eventNames: string[] | undefined,
 ): Promise<{ totalEvents: number; uniqueUsers: number }> {
-	const rows = await db.execute<{ total: number; users: number }>(sql`
-		SELECT COUNT(*)::int AS total,
-		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}::text, ${trackEventTable.sessionId}))::int AS users
+	const rows = await db.all<{ total: number; users: number }>(sql`
+		SELECT COUNT(*) AS total,
+		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}, ${trackEventTable.sessionId})) AS users
 		  FROM ${trackEventTable}
-		 WHERE ${trackEventTable.time} >= ${start.toISOString()}
-		   AND ${trackEventTable.time} < ${end.toISOString()}
+		 WHERE ${trackEventTable.time} >= ${start.getTime()}
+		   AND ${trackEventTable.time} < ${end.getTime()}
 		   ${eventNameFilter(eventNames)}
 	`);
-	const row = extractRows<{ total: number; users: number }>(rows)[0];
+	const row = rows[0];
 	return {
-		totalEvents: row?.total ?? 0,
-		uniqueUsers: row?.users ?? 0,
+		totalEvents: Number(row?.total ?? 0),
+		uniqueUsers: Number(row?.users ?? 0),
 	};
 }
 
@@ -178,20 +195,20 @@ async function getAnalyticsTrend(
 	const bucket = timeBucketExpr(granularity);
 	const agg = metricAggExpr(metric);
 	const series = seriesExpr(breakdown);
-	const rows = await db.execute(sql`
+	const rows = await db.all<{
+		date: string;
+		series: string | null;
+		value: number;
+	}>(sql`
 		SELECT ${bucket} AS date, ${series} AS series, ${agg} AS value
 		  FROM ${trackEventTable}
-		 WHERE ${trackEventTable.time} >= ${start.toISOString()}
-		   AND ${trackEventTable.time} < ${end.toISOString()}
+		 WHERE ${trackEventTable.time} >= ${start.getTime()}
+		   AND ${trackEventTable.time} < ${end.getTime()}
 		   ${eventNameFilter(eventNames)}
 		 GROUP BY date, series
 		 ORDER BY date, series
 	`);
-	const list = extractRows<{
-		date: string;
-		series: string | null;
-		value: number;
-	}>(rows);
+	const list = rows;
 	// 单系列（无拆解维度且未多选事件）且开启周期对比时补齐空桶为 0，
 	// 保证 current 与对比窗口桶数一致，前端按索引对齐不致错位
 	const singleSeries = !breakdown && !(eventNames && eventNames.length > 1);
@@ -218,25 +235,22 @@ async function getEventRanking(
 	end: Date,
 	eventNames: string[] | undefined,
 ): Promise<Omit<EventRankingItem, "ratio">[]> {
-	const rows = await db.execute(sql`
+	const list = await db.all<{ name: string; count: number; users: number }>(sql`
 		SELECT ${trackEventTable.name} AS name,
-		       COUNT(*)::int AS count,
-		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}::text, ${trackEventTable.sessionId}))::int AS users
+		       COUNT(*) AS count,
+		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}, ${trackEventTable.sessionId})) AS users
 		  FROM ${trackEventTable}
-		 WHERE ${trackEventTable.time} >= ${start.toISOString()}
-		   AND ${trackEventTable.time} < ${end.toISOString()}
+		 WHERE ${trackEventTable.time} >= ${start.getTime()}
+		   AND ${trackEventTable.time} < ${end.getTime()}
 		   ${eventNameFilter(eventNames)}
 		 GROUP BY ${trackEventTable.name}
 		 ORDER BY count DESC
 		 LIMIT 30
 	`);
-	const list = extractRows<{ name: string; count: number; users: number }>(
-		rows,
-	);
-	return (list ?? []).map((r) => ({
+	return list.map((r) => ({
 		name: r.name,
-		count: r.count,
-		users: r.users,
+		count: Number(r.count ?? 0),
+		users: Number(r.users ?? 0),
 	}));
 }
 
@@ -250,23 +264,22 @@ async function getDimensionDistributions(
 	const agg = metricAggExpr(metric);
 	const entries = await Promise.all(
 		ANALYTICS_DIMENSION_KEYS.map(async (key) => {
-			const rows = await db.execute(sql`
-				SELECT COALESCE(${trackEventTable.properties}->>(${key}::text), '未知') AS dim_value,
+			const rows = await db.all<{ dim_value: string; count: number }>(sql`
+				SELECT COALESCE(json_extract(${trackEventTable.properties}, ${jsonPath(key)}), '未知') AS dim_value,
 				       ${agg} AS count
 				  FROM ${trackEventTable}
-				 WHERE ${trackEventTable.time} >= ${start.toISOString()}
-				   AND ${trackEventTable.time} < ${end.toISOString()}
+				 WHERE ${trackEventTable.time} >= ${start.getTime()}
+				   AND ${trackEventTable.time} < ${end.getTime()}
 				   ${eventNameFilter(eventNames)}
 				 GROUP BY dim_value
 				 ORDER BY count DESC
 				 LIMIT 10
 			`);
-			const list = extractRows<{ dim_value: string; count: number }>(rows);
 			return [
 				key,
-				(list ?? []).map((r) => ({
+				rows.map((r) => ({
 					name: r.dim_value,
-					count: r.count,
+					count: Number(r.count ?? 0),
 				})),
 			] as const;
 		}),
@@ -276,19 +289,21 @@ async function getDimensionDistributions(
 
 /** Top 页面：PageView 事件按页面名聚合 */
 async function getTopPages(start: Date, end: Date): Promise<TopPageItem[]> {
-	const rows = await db.execute(sql`
-		SELECT COALESCE(${trackEventTable.properties}->>'page_name', '未知页面') AS page_name,
-		       COUNT(*)::int AS count
+	const list = await db.all<{ page_name: string; count: number }>(sql`
+		SELECT COALESCE(json_extract(${trackEventTable.properties}, '$.page_name'), '未知页面') AS page_name,
+		       COUNT(*) AS count
 		  FROM ${trackEventTable}
 		 WHERE ${trackEventTable.name} = 'PageView'
-		   AND ${trackEventTable.time} >= ${start.toISOString()}
-		   AND ${trackEventTable.time} < ${end.toISOString()}
+		   AND ${trackEventTable.time} >= ${start.getTime()}
+		   AND ${trackEventTable.time} < ${end.getTime()}
 		 GROUP BY page_name
 		 ORDER BY count DESC
 		 LIMIT 20
 	`);
-	const list = extractRows<{ page_name: string; count: number }>(rows);
-	return (list ?? []).map((r) => ({ pageName: r.page_name, count: r.count }));
+	return list.map((r) => ({
+		pageName: r.page_name,
+		count: Number(r.count ?? 0),
+	}));
 }
 
 /** 校验拆分维度是否已注册为元属性（白名单防注入） */
@@ -315,7 +330,7 @@ export async function getTrackAnalytics(
 		compare = "none",
 	} = query;
 
-	// 日期边界按业务统一时区解析，与下方 AT TIME ZONE 'Asia/Shanghai' 分组对齐
+	// 日期边界按业务统一时区解析，与下方时间桶的东八区偏移分组对齐
 	const start = toDayRange(startDate).start;
 	const end = toDayRange(endDate).end;
 

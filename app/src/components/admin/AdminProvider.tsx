@@ -4,7 +4,7 @@
 import { StyleProvider } from "@ant-design/cssinjs";
 import { AntdStaticBridge, message } from "@fsdx/ui-spa/antd-static";
 import { enableColumnBudgetWarning } from "@fsdx/ui-spa/table";
-import { useThemeMode } from "@fsdx/ui-ssr/theme";
+import { useThemeMode } from "@fsdx/ui-spa/theme";
 import { useLocation } from "@tanstack/react-router";
 import { App, theme as antdTheme, ConfigProvider } from "antd";
 import zhCN from "antd/locale/zh_CN";

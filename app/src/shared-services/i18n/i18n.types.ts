@@ -32,7 +32,7 @@ export function getLocaleLabel(locale: Locale): string {
 /** 翻译资源：中文文本作为 key，映射到目标语言翻译 */
 export type Translations = Record<string, string>;
 
-/** 翻译导入结果：UI 翻译与实体翻译共用 */
+/** 翻译导入结果 */
 export interface TranslationImportResult {
 	created: number;
 	updated: number;

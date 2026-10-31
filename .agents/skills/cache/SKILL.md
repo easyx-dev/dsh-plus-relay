@@ -24,7 +24,6 @@ description: >
 | 缓存实例 | 实例文件 | 所属模块 | 存储内容 |
 |----------|----------|----------|----------|
 | `configCache` | `config.cache.ts` | `src/shared-services/config/config.server.ts` | 系统配置全量列表（key=`"all"`） |
-| `configTranslationCache` | `config.cache.ts` | `src/shared-services/config/config.server.ts` | 系统配置的 content_translation 翻译 |
 | `dictCache` | `dict.cache.ts` | `src/shared-services/dict/dict.server.ts` | 字典条目（按 slug 分片） |
 | `uiTranslationCache` | `i18n.ui.cache.ts` | `src/shared-services/i18n/i18n.ui.server.ts` | UI 文案翻译（按 locale 分片） |
 | `clientUserCache` | `client-user.cache.ts` | `src/services/client-auth/client-auth.server.ts` | 客户端用户（按 userId，TTL 5 分钟） |

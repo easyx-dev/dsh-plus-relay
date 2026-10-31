@@ -19,7 +19,7 @@ test.describe
 			await expect(row.getByText("super-admin")).toBeVisible();
 		});
 
-		test("新建角色并勾选新闻分组权限", async ({ adminPage }) => {
+		test("新建角色并勾选字典分组权限", async ({ adminPage }) => {
 			createdName = uniqueName("编辑角色_");
 			createdSlug = uniqueName("editor_");
 
@@ -29,8 +29,8 @@ test.describe
 			await modal.getByPlaceholder("如：编辑人员").fill(createdName);
 			await modal.getByPlaceholder("如：editor").fill(createdSlug);
 			await modal.getByPlaceholder("角色描述（可选）").fill("e2e 测试角色");
-			// 勾选 news 分组通配符
-			await modal.getByRole("checkbox", { name: "news", exact: true }).check();
+			// 勾选 dict 分组通配符（news 分组已随业务示例模块移除）
+			await modal.getByRole("checkbox", { name: "dict", exact: true }).check();
 			await modal.getByRole("button", { name: /保\s*存/ }).click();
 
 			await expect(adminPage.getByText("角色已创建")).toBeVisible();

@@ -26,22 +26,25 @@ export async function goto(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle");
 }
 
-/** 前台客户端用户登录（/login） */
+/** 前台客户端用户登录（/login）：字段用稳定 id 定位，避免占位符随文案调整漂移 */
 export async function clientLogin(page: Page): Promise<void> {
 	await goto(page, "/login");
-	await page.locator('input[name="username"]').fill(CLIENT_USER.username);
-	await page.locator('input[name="password"]').fill(CLIENT_USER.password);
+	await page.locator("#username").fill(CLIENT_USER.username);
+	await page.locator("#password").fill(CLIENT_USER.password);
 	await page.locator("form button[type='submit']").click();
-	await page.waitForURL((url) => url.pathname === "/");
+	// 客户端登录成功落到设备门户（relay 的入口视图），而非门户落地页
+	await page.waitForURL((url) => url.pathname === "/devices");
 }
 
 /** 后台 root 管理员登录（/admin/login） */
 export async function adminLogin(page: Page): Promise<void> {
 	await goto(page, "/admin/login");
-	await page.getByPlaceholder("用户名").fill(ROOT_ADMIN.username);
-	await page.getByPlaceholder("密码").fill(ROOT_ADMIN.password);
+	await page.locator("#admin-login-username").fill(ROOT_ADMIN.username);
+	await page.locator("#admin-login-password").fill(ROOT_ADMIN.password);
 	await page.locator("form button[type='submit']").click();
-	await page.waitForURL(/\/admin$/);
+	// 等落到**登录后的页面**（隧道设备页）：不能用 startsWith("/admin")——
+	// 登录页自身就满足该条件，会在点击生效前提前返回
+	await page.waitForURL((url) => url.pathname === "/admin/tunnel");
 }
 
 /**

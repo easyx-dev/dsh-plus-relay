@@ -249,7 +249,7 @@ if (count !== null) setUnreadCount(count);
 
 - 客户端 function 中间件 `src/middleware/sfn-client-error.ts`（注册于 `start.ts` 的 `functionMiddleware`）给所有客户端 SFn 错误打标，不在此处提示
 - `src/routes/__root.tsx` 安装 `unhandledrejection` 兜底：仅对「已打标且未被任何调用点处理」的 SFn 错误统一友好提示
-- 提示器由两端入口经 `registerSfnNotifier` 注入：管理端 `AdminProvider`（antd `message.error`）、前台 `SSRRootDocument`（sonner `toast.error`）；`sfn-error` 模块自身 UI 无关
+- 提示器由两端入口经 `registerSfnNotifier` 注入：管理端 `AdminProvider`、客户端门户 `ClientAntdProvider`（均用 antd `message.error`）；`sfn-error` 模块自身 UI 无关
 
 ### 错误分级与诊断
 

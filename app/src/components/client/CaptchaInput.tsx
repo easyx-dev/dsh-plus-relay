@@ -1,16 +1,15 @@
 /**
  * 邮箱验证码组件（app 业务壳）：验证码输入 + 获取验证码按钮（弹窗图片验证码）
- * 图片验证码弹窗在 @fsdx/ui-ssr/form，此处注入项目 SFn 与消息回调
+ * 图片验证码弹窗在本目录的 ImageCaptchaModal，此处注入项目 SFn 与消息回调
  */
-
-import { ImageCaptchaModal } from "@fsdx/ui-ssr/form";
-import { Button, Input } from "@fsdx/ui-ssr/ui";
+import { Button, Input } from "antd";
 import { useCallback, useState } from "react";
 import {
 	getImageCaptchaSFn,
 	sendCaptchaWithImageVerificationSFn,
 } from "#/services/captcha/captcha.functions";
 import { callSfn } from "#/utils/sfn-error";
+import { ImageCaptchaModal } from "./ImageCaptchaModal";
 
 interface CaptchaInputProps {
 	/** 邮箱地址 */
@@ -53,29 +52,18 @@ export function CaptchaInput({
 
 	return (
 		<>
-			{/* 邮箱验证码输入 + 获取验证码按钮 */}
 			<div className="flex gap-2">
 				<Input
-					type="text"
 					value={value}
-					onChange={(e) => onChange(e.target.value)}
+					onChange={(event) => onChange(event.target.value)}
 					placeholder="邮箱验证码"
 					maxLength={6}
-					className="flex-1"
 					autoComplete="off"
 					aria-label="邮箱验证码"
 				/>
-				<Button
-					type="button"
-					variant="outline"
-					className="shrink-0"
-					onClick={() => setModalOpen(true)}
-				>
-					获取验证码
-				</Button>
+				<Button onClick={() => setModalOpen(true)}>获取验证码</Button>
 			</div>
 
-			{/* 图片验证码弹窗 */}
 			<ImageCaptchaModal
 				open={modalOpen}
 				onClose={() => setModalOpen(false)}

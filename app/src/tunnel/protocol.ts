@@ -156,6 +156,13 @@ export interface HelloFrame {
 	readonly framing: readonly Framing[];
 	/** Free-form identity for the relay's logs; never used for authorization. */
 	readonly device?: string;
+	/**
+	 * This process's launch token, so the relay can exchange it for the DSH
+	 * session cookie and keep that cookie server-side — the browser never sees a
+	 * DSH credential. Omitted when the plugin cannot read it; the relay then
+	 * falls back to proxying the first visit.
+	 */
+	readonly token?: string;
 }
 
 /** relay → plugin: accepted; the negotiated mode applies from the next frame. */
@@ -437,9 +444,14 @@ export function parseControlFrame(value: unknown): ControlFrame | undefined {
 			);
 			if (modes.length === 0) return undefined;
 			const device = readOptionalString(frame.device);
-			return device === undefined
-				? { t: "hello", v, framing: modes }
-				: { t: "hello", v, framing: modes, device };
+			const token = readOptionalString(frame.token);
+			return {
+				t: "hello",
+				v,
+				framing: modes,
+				...(device === undefined ? {} : { device }),
+				...(token === undefined ? {} : { token }),
+			};
 		}
 		case "welcome": {
 			const v = frame.v;

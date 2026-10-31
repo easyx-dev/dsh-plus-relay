@@ -1,22 +1,15 @@
 /**
- * relay 自身的基础设施端点：这些路径不是用户流量，任何按 Host 分流的逻辑都必须放行。
+ * relay 基础设施端点与升级请求判定。
  *
- * ## 为什么需要单独一个模块
+ * `/health` 会被 Docker HEALTHCHECK 以 loopback + 无 Cookie 调用；任何按路径
+ * 或按认证分流的中间件都必须放行它，否则健康检查会被重定向、容器被判不健康。
  *
- * `/health` 会被 Docker 的 `HEALTHCHECK` 以 `http://localhost:3000/health` 调用，
- * 此时 Host 是 loopback、不带认证 Cookie。若按隧道逻辑处理，它会被重定向到登录页
- * （302），而 healthcheck 命令判定 `!r.ok` 即失败——容器会被标记为不健康。
- *
- * 这个端点必须在**每一个**按 Host 分流的中间件里豁免，因此清单只在这里定义一次，
- * 避免两处各写一份而漂移（这正是本文件诞生的原因：security 与 tunnel 曾各自处理，
- * 结果 tunnel 漏了豁免）。
+ * 隧道流量只认 `/d/<id>` 之后，不再需要「relay 自有端点白名单」：非 `/d` 路径
+ * 天然不会被隧道中间件接管。真正需要跨模块共享的判定只剩 `isWebSocketUpgrade`。
  */
 
-/** 永不按 Host/认证分流的路径。 */
-export const INFRASTRUCTURE_PATHS: ReadonlySet<string> = new Set([
-	"/health",
-	"/metrics",
-]);
+/** 永不按路径/认证分流的基础设施路径。 */
+export const INFRASTRUCTURE_PATHS: ReadonlySet<string> = new Set(["/health"]);
 
 /**
  * 判断是否为基础设施路径。
@@ -31,15 +24,11 @@ export function isInfrastructurePath(pathname: string): boolean {
 /**
  * 判断是否为 WebSocket 升级请求。
  *
- * ## 为什么全局 HTTP 中间件必须跳过它
+ * ## 为什么 HTTP 中间件必须跳过它
  *
  * Nitro 的全局中间件对**所有**请求运行，包括升级请求。若隧道 HTTP 中间件
- * 不跳过升级，它会把浏览器的 `/api/remote.mux` 当成普通 GET 代理进隧道，
- * 于是真实的 101 握手永远到不了 WS 路由（`server/routes/api/remote.mux.ts`）。
- *
- * 症状极具误导性：浏览器只是「一直显示连接中」，而 relay 日志里出现的是
- * `/api/remote.mux 隧道请求失败`——看起来像隧道坏了，实际是两条路径打架。
- * 这是端到端验证才发现的（见 docs/03 第 2a 步补充）。
+ * 不跳过升级，它会把设备 mux 路径当成普通 GET 代理进隧道，于是真实的 101
+ * 握手永远到不了 WebSocket 分发中间件（`server/middleware/websocket.ts`）。
  *
  * @param request - 请求对象。
  * @returns 是否为升级请求。

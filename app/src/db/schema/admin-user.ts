@@ -4,30 +4,28 @@
 
 import { sql } from "drizzle-orm";
 import {
-	boolean,
-	jsonb,
-	pgTable,
-	timestamp,
+	integer,
+	sqliteTable,
+	text,
 	uniqueIndex,
-	varchar,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import { pk, softDelete, timestamps } from "./columns";
 
-export const adminUser = pgTable(
+export const adminUser = sqliteTable(
 	"admin_user",
 	{
 		...pk(),
-		username: varchar({ length: 50 }).unique().notNull(),
-		email: varchar({ length: 255 }).unique().notNull(),
-		passwordHash: varchar("password_hash", { length: 255 }).notNull(),
-		avatar: varchar({ length: 500 }),
-		adminRoleIds: jsonb("admin_role_ids")
+		username: text().unique().notNull(),
+		email: text().unique().notNull(),
+		passwordHash: text("password_hash").notNull(),
+		avatar: text("avatar"),
+		adminRoleIds: text("admin_role_ids", { mode: "json" })
 			.$type<string[]>()
 			.default([])
 			.notNull(),
-		isRoot: boolean("is_root").default(false).notNull(),
-		status: varchar({ length: 20 }).default("active").notNull(),
-		lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+		isRoot: integer("is_root", { mode: "boolean" }).default(false).notNull(),
+		status: text().default("active").notNull(),
+		lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }),
 		...timestamps(),
 		...softDelete(),
 	},

@@ -1,11 +1,17 @@
 /**
  * 数据库程序化迁移：启动时自动执行 drizzle/ 下的 SQL 迁移文件，幂等安全
  */
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { drizzle } from "drizzle-orm/node-sqlite";
+import { migrate } from "drizzle-orm/node-sqlite/migrator";
 import { logger } from "#/shared-services/logger";
+
+/** 读取数据库文件路径（未配置时落在 app/data/data.db） */
+function getDbPath(): string {
+	return process.env.DATABASE_URL || "./data/data.db";
+}
 
 export async function runMigrations() {
 	const migrationsFolder = resolve(process.cwd(), "drizzle");
@@ -24,12 +30,19 @@ export async function runMigrations() {
 		);
 		return;
 	}
-	const databaseUrl = process.env.DATABASE_URL;
-	if (!databaseUrl) throw new Error("缺少 DATABASE_URL 环境变量");
-	const migrationDb = drizzle(databaseUrl);
 
-	logger.info({ migrationsFolder }, "开始执行数据库迁移");
-	await migrate(migrationDb, {
+	const dbPath = getDbPath();
+	// node:sqlite 不会自动创建父目录，先确保数据目录存在（:memory: 无目录跳过）
+	if (dbPath !== ":memory:") {
+		mkdirSync(dirname(dbPath), { recursive: true });
+	}
+	const sqlite = new DatabaseSync(dbPath);
+	sqlite.exec("PRAGMA journal_mode = WAL");
+	const migrationDb = drizzle({ client: sqlite });
+
+	logger.info({ migrationsFolder, dbPath }, "开始执行数据库迁移");
+	// node-sqlite/migrator 的 migrate() 是同步方法，await 无害
+	migrate(migrationDb, {
 		migrationsFolder,
 		migrationsTable: "__drizzle_migrations",
 	});

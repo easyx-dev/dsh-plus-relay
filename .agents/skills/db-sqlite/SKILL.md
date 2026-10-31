@@ -443,7 +443,7 @@ node:sqlite 驱动对外是 `SQLiteAsyncDatabase<'sync'>`：`select()/insert()/u
 // 全部保持不动
 const [root] = await db.select().from(adminUser).where(eq(adminUser.isRoot, true)).limit(1);
 const [record] = await db.insert(dict).values(params).returning();
-await db.update(news).set({ ... }).where(eq(news.id, id));
+await db.update(dict).set({ ... }).where(eq(dict.id, id));
 const total = await db.$count(db.select().from(message).where(whereCondition));
 ```
 

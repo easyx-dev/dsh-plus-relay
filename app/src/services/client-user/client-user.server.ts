@@ -2,7 +2,7 @@
  * 客户端用户（client_user）管理：CRUD 操作
  */
 import bcrypt from "bcryptjs";
-import { and, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { clientRole, clientUser } from "#/db/schema";
@@ -92,8 +92,8 @@ export async function getClientUserList(params?: ClientUserListParams) {
 		notDeleted(clientUser.deletedAt),
 		keyword
 			? or(
-					ilike(clientUser.username, `%${keyword}%`),
-					ilike(clientUser.email, `%${keyword}%`),
+					like(clientUser.username, `%${keyword}%`),
+					like(clientUser.email, `%${keyword}%`),
 				)
 			: undefined,
 	);

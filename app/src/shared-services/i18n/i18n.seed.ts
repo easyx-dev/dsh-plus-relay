@@ -40,82 +40,45 @@ const SEED_EN: SeedRow[] = [
 		key: "加载失败，请稍后重试",
 		value: "Failed to load, please try again later",
 	},
+	{ locale: "en", key: "操作失败", value: "Operation failed" },
+	{ locale: "en", key: "删除", value: "Delete" },
+	{ locale: "en", key: "删除失败", value: "Delete failed" },
+	{ locale: "en", key: "上一页", value: "Previous" },
+	{ locale: "en", key: "下一页", value: "Next" },
 
-	// header
+	// header / 首页
 	{ locale: "en", key: "首页", value: "Home" },
-	{ locale: "en", key: "新闻", value: "News" },
-	{ locale: "en", key: "关于", value: "About" },
 	{ locale: "en", key: "切换语言", value: "Switch Language" },
-
-	// home
+	{ locale: "en", key: "退出登录", value: "Log out" },
+	{ locale: "en", key: "进入我的设备", value: "Go to my devices" },
+	{ locale: "en", key: "注册", value: "Register" },
+	{ locale: "en", key: "登录", value: "Login" },
 	{
 		locale: "en",
-		key: "全栈开发工程基座",
-		value: "Full-Stack Development Base",
-	},
-	{
-		locale: "en",
-		key: "基于 TanStack Start 构建的全栈开发工程基座，内置双端认证/RBAC、缓存、埋点、审计、国际化等基础设施，支持 SSR 与强大的管理后台。",
+		key: "公网中继：把内网里的 DSH 安全地暴露到浏览器，只需目标机主动连出。",
 		value:
-			"A full-stack development base built with TanStack Start, featuring admin/client auth, RBAC, caching, tracking, audit, and i18n infrastructure, plus SSR and a powerful admin panel.",
+			"Public relay: expose the DSH running inside your network to the browser; the target machine only needs an outbound connection.",
 	},
-	{ locale: "en", key: "浏览新闻", value: "Browse News" },
-	{ locale: "en", key: "了解更多", value: "Learn More" },
-	{ locale: "en", key: "最新新闻", value: "Latest News" },
-	{ locale: "en", key: "查看全部", value: "View All" },
-	{ locale: "en", key: "类型安全路由", value: "Type-Safe Routing" },
+	{ locale: "en", key: "多设备并存", value: "Many devices at once" },
 	{
 		locale: "en",
-		key: "TanStack Router 提供编译期路由校验，链接与参数始终同步。",
+		key: "一台 relay 可同时承载多台目标机，按 /d/<设备ID>/ 路径区分。",
 		value:
-			"TanStack Router provides compile-time route validation, keeping links and params always in sync.",
+			"One relay can serve multiple machines at the same time, each under its own /d/<device-id>/ path.",
 	},
-	{ locale: "en", key: "Server Functions", value: "Server Functions" },
+	{ locale: "en", key: "出站隧道", value: "Outbound tunnel" },
 	{
 		locale: "en",
-		key: "直接在组件中调用服务端逻辑，无需手动创建 API 层。",
+		key: "目标机主动连出，无需公网入站，也不改动机器所在网络。",
 		value:
-			"Call server-side logic directly from components, no manual API layer needed.",
+			"The target machine dials out; no inbound port or network change is required.",
 	},
-	{ locale: "en", key: "SSR 流式渲染", value: "SSR Streaming" },
+	{ locale: "en", key: "登录后授权", value: "Authorize after sign-in" },
 	{
 		locale: "en",
-		key: "渐进式页面加载，首屏速度更快，SEO 友好。",
-		value: "Progressive page loading, faster first paint, SEO-friendly.",
-	},
-	{ locale: "en", key: "强大的管理后台", value: "Powerful Admin Panel" },
-	{
-		locale: "en",
-		key: "基于 antd 的后台管理，支持新闻、字典、配置、文件管理。",
+		key: "浏览器先过 relay 认证，再凭一次性票据换取设备访问凭据。",
 		value:
-			"antd-based admin panel with news, dictionary, config, and file management.",
-	},
-	{ locale: "en", key: "RBAC 权限控制", value: "RBAC Access Control" },
-	{
-		locale: "en",
-		key: "细粒度角色权限，管理员与客户端用户双通道。",
-		value:
-			"Fine-grained role permissions with dual admin/client user channels.",
-	},
-	{ locale: "en", key: "Tailwind CSS", value: "Tailwind CSS" },
-	{
-		locale: "en",
-		key: "高效构建现代 UI，统一设计令牌，响应式开箱即用。",
-		value:
-			"Build modern UI efficiently with unified design tokens and responsive design out of the box.",
-	},
-
-	// news list
-	{ locale: "en", key: "新闻资讯", value: "News" },
-	{ locale: "en", key: "共 {{total}} 篇", value: "{{total}} articles" },
-	{ locale: "en", key: "暂无新闻", value: "No news yet" },
-	{ locale: "en", key: "置顶", value: "Pinned" },
-
-	// news detail
-	{
-		locale: "en",
-		key: "新闻不存在或未发布",
-		value: "News not found or unpublished",
+			"The browser authenticates with the relay first, then exchanges a one-time ticket for device-scoped access.",
 	},
 
 	// auth
@@ -125,12 +88,10 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "密码", value: "Password" },
 	{ locale: "en", key: "邮箱", value: "Email" },
 	{ locale: "en", key: "邮箱验证码", value: "Email Verification Code" },
-	{ locale: "en", key: "登录", value: "Login" },
 	{ locale: "en", key: "登录中", value: "Logging in..." },
 	{ locale: "en", key: "登录失败", value: "Login failed" },
 	{ locale: "en", key: "登录成功", value: "Login successful" },
 	{ locale: "en", key: "忘记密码？", value: "Forgot password?" },
-	{ locale: "en", key: "注册", value: "Register" },
 	{ locale: "en", key: "注册中", value: "Registering..." },
 	{ locale: "en", key: "注册失败", value: "Registration failed" },
 	{ locale: "en", key: "注册成功", value: "Registration successful" },
@@ -138,6 +99,15 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "立即注册", value: "Register Now" },
 	{ locale: "en", key: "已有账号？", value: "Already have an account?" },
 	{ locale: "en", key: "立即登录", value: "Login Now" },
+	{ locale: "en", key: "忘记密码", value: "Forgot Password" },
+	{ locale: "en", key: "返回登录", value: "Back to Login" },
+	{ locale: "en", key: "新密码", value: "New Password" },
+	{ locale: "en", key: "请输入新密码", value: "Please enter new password" },
+	{ locale: "en", key: "确认新密码", value: "Confirm New Password" },
+	{ locale: "en", key: "请确认新密码", value: "Please confirm new password" },
+	{ locale: "en", key: "重置中", value: "Resetting..." },
+	{ locale: "en", key: "重置密码", value: "Reset Password" },
+	{ locale: "en", key: "重置失败", value: "Reset failed" },
 
 	// validation
 	{ locale: "en", key: "请输入用户名", value: "Please enter username" },
@@ -160,125 +130,76 @@ const SEED_EN: SeedRow[] = [
 		value: "Verification code is 6 digits",
 	},
 
-	// about
-	{ locale: "en", key: "关于本项目", value: "About This Project" },
+	// relay 客户端门户：我的设备 / 设备授权
+	{ locale: "en", key: "我的设备", value: "My Devices" },
+	{ locale: "en", key: "还没有绑定设备", value: "No devices bound yet" },
 	{
 		locale: "en",
-		key: "本项目是基于 TanStack Start 构建的全栈开发工程基座。内置双端认证/RBAC、缓存、事件埋点、操作审计、国际化、文件存储等基础设施，并附新闻业务示例，可快速扩展为任意业务系统。",
+		key: "在目标机的 DSH 设置里打开「Relay 中继」，填入本 relay 的域名并点击「登录」，在弹出的页面里登录并确认授权后，设备就会出现在这里。",
 		value:
-			"This is a full-stack development base built with TanStack Start. It ships with dual-auth/RBAC, caching, event tracking, operation audit, i18n, and file storage infrastructure, plus a news business example that shows how to extend into any business system.",
+			"On the target machine, open \u201cRelay\u201d in DSH settings, enter this relay's domain and click \u201cSign in\u201d; sign in and approve on the page that opens, and the device appears here.",
 	},
-	{ locale: "en", key: "技术栈", value: "Tech Stack" },
-	{ locale: "en", key: "核心功能", value: "Core Features" },
+	{ locale: "en", key: "在线", value: "Online" },
+	{ locale: "en", key: "离线", value: "Offline" },
+	{ locale: "en", key: "未上报平台信息", value: "No platform info reported" },
+	{ locale: "en", key: "最后在线：", value: "Last seen: " },
+	{ locale: "en", key: "从未连接", value: "Never connected" },
+	{ locale: "en", key: "刚刚", value: "Just now" },
+	{ locale: "en", key: "访问", value: "Open" },
+	{ locale: "en", key: "解绑", value: "Unbind" },
+	{ locale: "en", key: "已解绑", value: "Unbound" },
+	{ locale: "en", key: "无法进入设备", value: "Cannot open the device" },
+	{ locale: "en", key: "解绑失败", value: "Failed to unbind" },
 	{
 		locale: "en",
-		key: "新闻发布与管理",
-		value: "News Publishing and Management",
+		key: "设备离线或已停用",
+		value: "The device is offline or disabled",
+	},
+	{ locale: "en", key: "已登录：", value: "Signed in as " },
+	{ locale: "en", key: "设备授权", value: "Device Authorization" },
+	{ locale: "en", key: "待确认", value: "Pending" },
+	{ locale: "en", key: "已授权", value: "Authorized" },
+	{ locale: "en", key: "授权此设备", value: "Authorize this device" },
+	{ locale: "en", key: "处理中…", value: "Working..." },
+	{ locale: "en", key: "授权失败", value: "Authorization failed" },
+	{
+		locale: "en",
+		key: "已授权，请回到目标机继续",
+		value: "Authorized \u2014 return to the target machine to continue",
 	},
 	{
 		locale: "en",
-		key: "字典与系统配置",
-		value: "Dictionary and System Config",
-	},
-	{ locale: "en", key: "文件上传管理", value: "File Upload Management" },
-	{ locale: "en", key: "日志查询分析", value: "Log Query and Analysis" },
-
-	// header / 用户区
-	{ locale: "en", key: "消息中心", value: "Messages" },
-	{ locale: "en", key: "退出登录", value: "Log out" },
-
-	// forgot password
-	{ locale: "en", key: "忘记密码", value: "Forgot Password" },
-	{ locale: "en", key: "返回登录", value: "Back to Login" },
-	{ locale: "en", key: "新密码", value: "New Password" },
-	{ locale: "en", key: "请输入新密码", value: "Please enter new password" },
-	{ locale: "en", key: "确认新密码", value: "Confirm New Password" },
-	{ locale: "en", key: "请确认新密码", value: "Please confirm new password" },
-	{ locale: "en", key: "重置中", value: "Resetting..." },
-	{ locale: "en", key: "重置密码", value: "Reset Password" },
-	{ locale: "en", key: "重置失败", value: "Reset failed" },
-
-	// messages
-	{ locale: "en", key: "全部已读", value: "Mark All Read" },
-	{ locale: "en", key: "全部", value: "All" },
-	{ locale: "en", key: "未读", value: "Unread" },
-	{ locale: "en", key: "已读", value: "Read" },
-	{ locale: "en", key: "删除", value: "Delete" },
-	{ locale: "en", key: "已删除", value: "Deleted" },
-	{ locale: "en", key: "暂无消息", value: "No messages" },
-	{ locale: "en", key: "上一页", value: "Previous" },
-	{ locale: "en", key: "下一页", value: "Next" },
-	{ locale: "en", key: "加载消息失败", value: "Failed to load messages" },
-	{ locale: "en", key: "操作失败", value: "Operation failed" },
-	{ locale: "en", key: "删除失败", value: "Delete failed" },
-	{ locale: "en", key: "已全部标记为已读", value: "All marked as read" },
-
-	// demo（SFn 错误处理示例）
-	{ locale: "en", key: "示例", value: "Demo" },
-	{ locale: "en", key: "SFn 错误处理示例", value: "SFn Error Handling Demo" },
-	{ locale: "en", key: "触发", value: "Trigger" },
-	{ locale: "en", key: "调用成功", value: "Call succeeded" },
-	{
-		locale: "en",
-		key: "点击「触发」观察 sonner toast 的统一提示；系统错误显示为可读标题，点击「详情」查看请求号 / SFn 方法名。控制台可见诊断日志 [SFn] 方法名 message。",
+		key: "设备码无效、已过期或已被使用。请在目标机重新发起绑定。",
 		value:
-			'Click "Trigger" to see the unified sonner toast; system errors show a readable title, expand "Details" for the request ID / SFn name. Console shows diagnostics [SFn] <name> message.',
+			"The device code is invalid, expired, or already used. Start the binding again on the target machine.",
 	},
-	{ locale: "en", key: "业务错误", value: "Business Error" },
 	{
 		locale: "en",
-		key: "服务端抛中文业务文案，客户端按 business 分类提示原文",
+		key: "该设备已授权，可以直接回到目标机；隧道会在几秒内建立。",
 		value:
-			"Server throws a Chinese business message; the client shows it verbatim as business",
+			"This device is authorized. Return to the target machine; the tunnel connects within seconds.",
 	},
-	{ locale: "en", key: "参数校验失败", value: "Validation Failed" },
 	{
 		locale: "en",
-		key: "传入 count=0，服务端 validator 拒绝，提示「参数校验失败：数量至少为 1」",
+		key: "登录你的账号以授权这台机器。",
+		value: "Sign in to authorize this machine.",
+	},
+	{
+		locale: "en",
+		key: "请确认这是你要接入的机器",
+		value: "Confirm this is the machine you want to connect",
+	},
+	{
+		locale: "en",
+		key: "授权后该设备会归属你的账号，你可以在「我的设备」里访问它。",
 		value:
-			'Send count=0; the server validator rejects with "Validation failed: count must be at least 1"',
+			"After authorizing, the device belongs to your account and appears under \u201cMy Devices\u201d.",
 	},
-	{ locale: "en", key: "系统错误", value: "System Error" },
 	{
 		locale: "en",
-		key: "服务端技术错误，客户端显示统一「系统错误」标题，点击「详情」查看请求号 / SFn",
+		key: "只显示你账号下的设备。其他账号绑定的机器不会出现在这里。",
 		value:
-			'Server technical error; the client shows a unified "System Error" title, expand "Details" for the request ID / SFn',
-	},
-	{
-		locale: "en",
-		key: "权限不足 / 未登录",
-		value: "Permission Denied / Not Logged In",
-	},
-	{
-		locale: "en",
-		key: "服务端抛 ClientAuthError，按 auth 分类提示（不追加请求号）",
-		value:
-			"Server throws ClientAuthError; shown as auth without the request ID",
-	},
-	{ locale: "en", key: "静默失败", value: "Silent Failure" },
-	{
-		locale: "en",
-		key: "silent: true，不弹提示，仅控制台 warn（含 sfnId / requestId）",
-		value:
-			"silent: true — no toast, only a console warning (with sfnId / requestId)",
-	},
-	{ locale: "en", key: "成功对照", value: "Success (Control)" },
-	{
-		locale: "en",
-		key: "正常返回，成功提示由调用方自行处理",
-		value: "Returns normally; the caller handles the success message",
-	},
-	{
-		locale: "en",
-		key: "未捕获 → 全局兜底",
-		value: "Uncaught → Global Fallback",
-	},
-	{
-		locale: "en",
-		key: "裸调 SFn 不做处理，由全局 unhandledrejection 兜底提示（演示「不漏」）",
-		value:
-			"Call the SFn raw without handling; the global unhandledrejection fallback shows it (demonstrates nothing is missed)",
+			"Only devices under your account are listed; machines bound by other accounts are not shown.",
 	},
 ];
 

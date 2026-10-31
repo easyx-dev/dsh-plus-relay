@@ -47,6 +47,27 @@ export function AntdStaticBridge() {
 	return null;
 }
 
+/**
+ * 反射/内省专用键：这些属性是运行时（React Refresh、Promise 判定、日志打印等）
+ * 用来探类型的，不是"调用静态方法"，未挂载时返回 undefined 而不是抛错。
+ *
+ * 其中 `then` 尤其关键：它被读取时若抛错，会让本代理看上去是坏的 thenable，
+ * 进而把 `await message` 之类的代码炸掉；`Symbol.iterator` 同理会破坏展开语法。
+ */
+const INTROSPECTION_KEYS = new Set<string | symbol>([
+	"then",
+	"catch",
+	"finally",
+	"toJSON",
+	"constructor",
+	"prototype",
+	Symbol.toStringTag,
+	Symbol.iterator,
+	Symbol.toPrimitive,
+	Symbol.asyncIterator,
+	Symbol.for("nodejs.util.inspect.custom"),
+]);
+
 /** 取值时再委托实例，规避模块加载时序；未挂载即调用属于程序错误，直接抛出防止静默失败 */
 function createProxy<T extends object>(
 	getApi: () => T | null,
@@ -56,6 +77,7 @@ function createProxy<T extends object>(
 		get(_target, prop) {
 			const api = getApi();
 			if (!api) {
+				if (INTROSPECTION_KEYS.has(prop)) return undefined;
 				throw new Error(
 					`AntdStaticBridge 尚未挂载，无法调用 ${name}.${String(prop)}`,
 				);

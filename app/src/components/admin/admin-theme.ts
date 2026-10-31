@@ -2,7 +2,7 @@
  * 管理端主题 Context：亮/暗/跟随系统三态模式 + 是否暗色判断
  * 独立文件承载，避免 Context 定义埋在 AdminLayout 中被多处引用
  */
-import type { ThemeMode } from "@fsdx/ui-ssr/theme";
+import type { ThemeMode } from "@fsdx/ui-spa/theme";
 import { createContext, useContext } from "react";
 
 /** Admin 主题 Context 值 */

@@ -86,7 +86,7 @@ erDiagram
         uuid id PK "defaultRandom()"
         varchar name UK "角色名称"
         varchar slug UK "角色标识"
-        jsonb permissions "权限码数组，如 ['news:*','admin:view']"
+        jsonb permissions "权限码数组，如 ['dict:*','admin:view']"
         text description "角色描述"
         timestamp created_at
         timestamp updated_at
@@ -158,13 +158,13 @@ erDiagram
 权限以 `jsonb` 格式存储，值为字符串数组：
 
 ```json
-["news:*", "admin:view", "admin:create", "dict:*", "dashboard:view"]
+["tunnel:*", "admin:view", "admin:create", "dict:*", "dashboard:view"]
 ```
 
 支持三种通配形式：
 - `"**"` — 超级通配符，匹配所有权限
-- `"news:*"` — 分组通配符，匹配该模块下所有操作
-- `"news:view"` — 精确匹配
+- `"dict:*"` — 分组通配符，匹配该模块下所有操作
+- `"dict:view"` — 精确匹配
 
 ### `admin_user` vs `client_user` 差异
 
@@ -284,7 +284,6 @@ sequenceDiagram
 
 | 模块 | 权限码 |
 |------|--------|
-| `news` | `view`, `create`, `edit`, `delete`, `publish`, `export`, `import` |
 | `admin` | `view`, `create`, `edit`, `delete` |
 | `client` | `view`, `create`, `edit`, `delete` |
 | `admin-role` | `view`, `create`, `edit`, `delete` |
@@ -296,9 +295,9 @@ sequenceDiagram
 | `log` | `view`, `download` |
 | `dashboard` | `view` |
 | `track` | `view`, `query`, `manage` |
-| `message` | `view`, `send`, `delete` |
 | `translation` | `view`, `manage`, `export`, `import` |
-| `ai` | `test`, `chat`, `provider` |
+| `system` | `monitor:view` |
+| `tunnel` | `view`, `enroll`, `manage` |
 
 每个权限常量通过 `definePermission(code, name, desc)` 创建，返回 `{ code, name, desc, group }` 结构（`group` 由 code 前缀自动推导）。
 
@@ -307,8 +306,8 @@ sequenceDiagram
 `matchPermission(rolePermissions, requiredCode)` 匹配纯函数在 `@fsdx/lib/match-permission`，三级优先级：
 
 1. **`**` 超级通配符**：拥有全部权限，直接通过
-2. **精确匹配**：如角色有 `news:create`，请求 `news:create` 通过
-3. **分组通配符**：如角色有 `news:*`，请求 `news:create` / `news:edit` 等均通过
+2. **精确匹配**：如角色有 `dict:create`，请求 `dict:create` 通过
+3. **分组通配符**：如角色有 `dict:*`，请求 `dict:create` / `dict:edit` 等均通过
 
 关键函数（管理端在 `src/permissions/admin-permissions.ts`，客户端同理）：
 - `matchPermission(rolePermissions, requiredCode)` — 核心匹配逻辑

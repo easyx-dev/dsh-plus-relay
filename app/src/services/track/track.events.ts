@@ -2,7 +2,7 @@
  * 埋点事件查询模块：分页查询与已有事件名列表（供筛选下拉）
  */
 import { toDayRange } from "@fsdx/lib/date-format";
-import { and, eq, gte, ilike, lt, or, type SQLWrapper, sql } from "drizzle-orm";
+import { and, eq, gte, like, lt, or, type SQLWrapper } from "drizzle-orm";
 import { db } from "#/db/index";
 import { trackEvent as trackEventTable } from "#/db/schema";
 import {
@@ -45,10 +45,11 @@ export async function searchTrackEvents(
 		conditions.push(eq(trackEventTable.sessionId, sessionId));
 	}
 	if (keyword) {
+		// properties 是 JSON 文本列：SQLite 无 jsonb 全文检索，这里退化为基础子串匹配
 		conditions.push(
 			or(
-				ilike(trackEventTable.name, `%${keyword}%`),
-				sql`${trackEventTable.properties}::text ILIKE ${`%${keyword}%`}`,
+				like(trackEventTable.name, `%${keyword}%`),
+				like(trackEventTable.properties, `%${keyword}%`),
 			),
 		);
 	}

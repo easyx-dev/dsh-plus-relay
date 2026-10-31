@@ -3,16 +3,14 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { getConfigTranslations, getVisibleConfigRows } from "./config.server";
+import { getVisibleConfigRows } from "./config.server";
 
-/** 获取客户端可见的系统配置（按当前 locale 解析值，无权限守卫） */
+/** 获取客户端可见的系统配置（无权限守卫） */
 export const getVisibleConfigsSFn = createServerFn({ method: "GET" }).handler(
-	async ({ context }) => {
-		const locale = context.locale;
+	async () => {
 		const rows = await getVisibleConfigRows();
-		const translations = await getConfigTranslations(locale);
 		const config: Record<string, string> = {};
-		for (const c of rows) config[c.key] = translations[c.id] ?? c.value;
+		for (const c of rows) config[c.key] = c.value;
 		return config;
 	},
 );

@@ -10,7 +10,6 @@
 @import './shared-tokens.css';
 
 /* 扫描 workspace ui 包源码中的 tailwind 类名 */
-@source "../../../packages/ui-ssr/src";
 @source "../../../packages/ui-spa/src";
 
 /* 暗色变体：data-theme 以 -dark 结尾即暗色主题（主题名由 themes.ts 注册表约定） */

@@ -9,6 +9,7 @@ node_modules
 .vinxi
 .tmp
 .data
+data
 dist
 dist-ssr
 __unconfig*

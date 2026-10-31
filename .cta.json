@@ -7,7 +7,7 @@
   "tailwind": true,
   "addOnOptions": {
     "drizzle": {
-      "database": "postgresql"
+      "database": "sqlite"
     }
   },
   "envVarValues": {},
@@ -18,7 +18,6 @@
   "framework": "react",
   "chosenAddOns": [
     "biome",
-    "drizzle",
-    "shadcn"
+    "drizzle"
   ]
 }

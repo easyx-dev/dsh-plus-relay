@@ -20,31 +20,36 @@ function findDef(code: string) {
 	throw new Error(`未找到权限定义: ${code}`);
 }
 
+// 以「字典」与「管理端角色」两组作为样例：分组通配符、精确匹配、跨组要求均能覆盖
+const DICT_VIEW = findDef("dict:view");
+const DICT_EDIT = findDef("dict:edit");
+const ROLE_CREATE = findDef("admin-role:create");
+
 describe("hasAdminPermission", () => {
 	it("** 通配符命中", () => {
-		expect(hasAdminPermission(["**"], findDef("news:view"))).toBe(true);
+		expect(hasAdminPermission(["**"], DICT_VIEW)).toBe(true);
 		expect(hasAdminPermission(["**"], findDef("admin:delete"))).toBe(true);
 	});
 
 	it("group:* 通配符命中", () => {
-		expect(hasAdminPermission(["news:*"], findDef("news:view"))).toBe(true);
-		expect(hasAdminPermission(["news:*"], findDef("news:publish"))).toBe(true);
+		expect(hasAdminPermission(["dict:*"], DICT_VIEW)).toBe(true);
+		expect(hasAdminPermission(["dict:*"], DICT_EDIT)).toBe(true);
 	});
 
 	it("精确匹配命中", () => {
-		expect(
-			hasAdminPermission(["news:view", "dict:edit"], findDef("news:view")),
-		).toBe(true);
+		expect(hasAdminPermission(["dict:view", "admin:edit"], DICT_VIEW)).toBe(
+			true,
+		);
 	});
 
 	it("无权限", () => {
-		expect(hasAdminPermission(["news:view"], findDef("admin:create"))).toBe(
+		expect(hasAdminPermission(["dict:view"], findDef("admin:create"))).toBe(
 			false,
 		);
 	});
 
 	it("空权限数组", () => {
-		expect(hasAdminPermission([], findDef("news:view"))).toBe(false);
+		expect(hasAdminPermission([], DICT_VIEW)).toBe(false);
 	});
 
 	it("含 ** 时忽略其他通配符", () => {
@@ -55,76 +60,74 @@ describe("hasAdminPermission", () => {
 });
 
 describe("hasAnyAdminPermission", () => {
-	const newsDefs = [
-		findDef("news:view"),
-		findDef("news:create"),
-		findDef("news:delete"),
-	];
+	const dictDefs = [DICT_VIEW, DICT_EDIT, findDef("dict:delete")];
 
 	it("** 命中任一", () => {
-		expect(hasAnyAdminPermission(["**"], newsDefs)).toBe(true);
+		expect(hasAnyAdminPermission(["**"], dictDefs)).toBe(true);
 	});
 
 	it("group:* 覆盖其中至少一项", () => {
-		expect(hasAnyAdminPermission(["news:*"], newsDefs)).toBe(true);
+		expect(hasAnyAdminPermission(["dict:*"], dictDefs)).toBe(true);
 	});
 
 	it("至少一项精确命中", () => {
-		expect(hasAnyAdminPermission(["news:view", "dict:edit"], newsDefs)).toBe(
+		expect(hasAnyAdminPermission(["dict:view", "admin:edit"], dictDefs)).toBe(
 			true,
 		);
 	});
 
 	it("全部不命中", () => {
-		expect(hasAnyAdminPermission(["admin:view", "dict:edit"], newsDefs)).toBe(
+		expect(hasAnyAdminPermission(["admin:view", "client:edit"], dictDefs)).toBe(
 			false,
 		);
 	});
 
 	it("空权限数组返回 false", () => {
-		expect(hasAnyAdminPermission([], newsDefs)).toBe(false);
+		expect(hasAnyAdminPermission([], dictDefs)).toBe(false);
 	});
 
 	it("多个通配符同时存在", () => {
-		const crossDefs = [findDef("news:view"), findDef("admin:create")];
-		expect(hasAnyAdminPermission(["news:*"], crossDefs)).toBe(true);
-		expect(hasAnyAdminPermission(["admin:*"], crossDefs)).toBe(true);
-		expect(hasAnyAdminPermission(["dict:*"], crossDefs)).toBe(false);
+		const crossDefs = [DICT_VIEW, ROLE_CREATE];
+		expect(hasAnyAdminPermission(["dict:*"], crossDefs)).toBe(true);
+		expect(hasAnyAdminPermission(["admin-role:*"], crossDefs)).toBe(true);
+		expect(hasAnyAdminPermission(["admin:*"], crossDefs)).toBe(false);
 	});
 });
 
 describe("hasAllAdminPermissions", () => {
-	const newsDefs = [findDef("news:view"), findDef("news:create")];
-	const crossDefs = [findDef("news:view"), findDef("admin:create")];
+	const dictDefs = [DICT_VIEW, DICT_EDIT];
+	const crossDefs = [DICT_VIEW, ROLE_CREATE];
 
 	it("** 命中全部", () => {
-		expect(hasAllAdminPermissions(["**"], newsDefs)).toBe(true);
+		expect(hasAllAdminPermissions(["**"], dictDefs)).toBe(true);
 		expect(hasAllAdminPermissions(["**"], crossDefs)).toBe(true);
 	});
 
 	it("group:* 覆盖全部同组权限", () => {
-		expect(hasAllAdminPermissions(["news:*"], newsDefs)).toBe(true);
+		expect(hasAllAdminPermissions(["dict:*"], dictDefs)).toBe(true);
 	});
 
 	it("group:* 覆盖不完整（跨组要求）", () => {
-		expect(hasAllAdminPermissions(["news:*"], crossDefs)).toBe(false);
+		expect(hasAllAdminPermissions(["dict:*"], crossDefs)).toBe(false);
 	});
 
 	it("全部精确命中", () => {
 		expect(
 			hasAllAdminPermissions(
-				["news:view", "news:create", "dict:edit"],
-				newsDefs,
+				["dict:view", "dict:edit", "admin:edit"],
+				dictDefs,
 			),
 		).toBe(true);
 	});
 
 	it("缺一项", () => {
-		expect(hasAllAdminPermissions(["news:view"], newsDefs)).toBe(false);
+		expect(hasAllAdminPermissions(["dict:view"], dictDefs)).toBe(false);
 	});
 
 	it("多个分组通配符覆盖跨组全部", () => {
-		expect(hasAllAdminPermissions(["news:*", "admin:*"], crossDefs)).toBe(true);
+		expect(hasAllAdminPermissions(["dict:*", "admin-role:*"], crossDefs)).toBe(
+			true,
+		);
 	});
 
 	it("空 required 数组始终为 true", () => {

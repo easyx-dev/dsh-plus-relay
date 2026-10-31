@@ -45,7 +45,7 @@ vi.mock("#/shared-services/dict/dict.cache", () => ({
 }));
 
 const { mockDb, mockRows } = vi.hoisted(() => {
-	const rows = vi.fn().mockResolvedValue([]);
+	const rows = vi.fn<() => unknown[]>(() => []);
 	const chain: any = {
 		from: vi.fn(() => chain),
 		where: vi.fn(() => chain),
@@ -56,7 +56,7 @@ const { mockDb, mockRows } = vi.hoisted(() => {
 	};
 	Object.defineProperty(chain, "then", {
 		value: (onFulfilled: (value: unknown) => unknown) =>
-			rows().then(onFulfilled),
+			Promise.resolve(rows()).then(onFulfilled),
 	});
 	return {
 		mockRows: rows,
@@ -66,14 +66,26 @@ const { mockDb, mockRows } = vi.hoisted(() => {
 			insert: vi.fn(() => ({ values: vi.fn(() => ({ returning: vi.fn() })) })),
 			update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn() })) })),
 			delete: vi.fn(() => ({ where: vi.fn() })),
-			transaction: vi.fn(async (fn: (tx: unknown) => Promise<void>) => {
-				const txMock = {
-					select: vi.fn(() => chain),
-					update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn() })) })),
-					insert: vi.fn(() => ({ values: vi.fn() })),
-					delete: vi.fn(() => ({ where: vi.fn() })),
+			// node:sqlite 的事务回调是同步的：tx 的读用 .all()/.get()、写用 .run()
+			transaction: vi.fn((fn: (tx: unknown) => unknown) => {
+				const txChain: any = {
+					from: vi.fn(() => txChain),
+					where: vi.fn(() => txChain),
+					orderBy: vi.fn(() => txChain),
+					limit: vi.fn(() => txChain),
+					offset: vi.fn(() => txChain),
+					all: () => rows(),
+					get: () => rows()[0],
 				};
-				await fn(txMock);
+				const txMock = {
+					select: vi.fn(() => txChain),
+					update: vi.fn(() => ({
+						set: vi.fn(() => ({ where: vi.fn(() => ({ run: vi.fn() })) })),
+					})),
+					insert: vi.fn(() => ({ values: vi.fn(() => ({ run: vi.fn() })) })),
+					delete: vi.fn(() => ({ where: vi.fn(() => ({ run: vi.fn() })) })),
+				};
+				return fn(txMock);
 			}),
 		},
 	};
@@ -92,7 +104,7 @@ import {
 
 describe("getDictList", () => {
 	it("返回字典列表", async () => {
-		mockRows.mockResolvedValue([]);
+		mockRows.mockReturnValue([]);
 		const result = await getDictList();
 		expect(Array.isArray(result)).toBe(true);
 	});
@@ -120,14 +132,14 @@ describe("deleteDict", () => {
 		// findFirst 返回存在记录，loadDictCache 的两个 select 返回空
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([{ id: "d-1", slug: "old_dict" }])
+			.mockReturnValueOnce([{ id: "d-1", slug: "old_dict" }])
 			.mockResolvedValue([]);
 		mockDictCache.set("old_dict", {});
 		const result = await deleteDict("d-1");
 		expect(result).toBe(true);
 	});
 	it("不存在的字典返回 false", async () => {
-		mockRows.mockReset().mockResolvedValue([]);
+		mockRows.mockReset().mockReturnValue([]);
 		const result = await deleteDict("不存在");
 		expect(result).toBe(false);
 	});
@@ -148,7 +160,7 @@ describe("getAllDictOptions", () => {
 		mockDictCache.set("order_status", {
 			paid: { label: "已支付", color: "blue" },
 		} as any);
-		mockRows.mockResolvedValue([]);
+		mockRows.mockReturnValue([]);
 
 		const result = await getAllDictOptions();
 
@@ -162,7 +174,7 @@ describe("getAllDictOptions", () => {
 	});
 
 	it("无缓存数据时返回空对象", async () => {
-		mockRows.mockResolvedValue([]);
+		mockRows.mockReturnValue([]);
 
 		const result = await getAllDictOptions();
 
@@ -174,7 +186,7 @@ describe("ensurePresetDicts", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("全部预置字典缺失时逐个创建并写入子项", async () => {
-		mockRows.mockReset().mockResolvedValue([]);
+		mockRows.mockReset().mockReturnValue([]);
 		mockDb.insert.mockReturnValue({
 			values: vi.fn(() => ({
 				returning: vi
@@ -192,7 +204,7 @@ describe("ensurePresetDicts", () => {
 	});
 
 	it("预置字典已存在时跳过创建", async () => {
-		mockRows.mockReset().mockResolvedValue([
+		mockRows.mockReset().mockReturnValue([
 			{
 				id: "d-1",
 				slug: "user_status",
@@ -210,7 +222,7 @@ describe("ensureSeedDicts", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("字典缺失时创建字典并写入全部条目", async () => {
-		mockRows.mockReset().mockResolvedValue([]);
+		mockRows.mockReset().mockReturnValue([]);
 		mockDb.insert.mockReturnValue({
 			values: vi.fn(() => ({
 				returning: vi
@@ -230,7 +242,7 @@ describe("ensureSeedDicts", () => {
 	it("字典已存在时跳过播种", async () => {
 		mockRows
 			.mockReset()
-			.mockResolvedValue([
+			.mockReturnValue([
 				{ id: "d-seed", slug: "seed_status", name: "播种状态" },
 			]);
 
@@ -243,7 +255,7 @@ describe("ensureSeedDicts", () => {
 describe("importDicts", () => {
 	it("导入新字典类型", async () => {
 		// existingDicts 查询 + dict findFirst 均返回空
-		mockRows.mockReset().mockResolvedValue([]);
+		mockRows.mockReset().mockReturnValue([]);
 
 		const result = await importDicts({
 			dicts: [{ name: "测试字典", slug: "new-dict" }],
@@ -261,8 +273,8 @@ describe("importDicts", () => {
 		// existingDicts 查询空，dict findFirst 命中
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([{ id: "d-1", slug: "dict1" }])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([{ id: "d-1", slug: "dict1" }])
 			.mockResolvedValue([]);
 
 		const result = await importDicts({
@@ -278,9 +290,9 @@ describe("importDicts", () => {
 		// existingDicts 空 → dict findFirst 命中 → dictItem findFirst 空
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([{ id: "d-1", slug: "dict1" }])
-			.mockResolvedValueOnce([])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([{ id: "d-1", slug: "dict1" }])
+			.mockReturnValueOnce([])
 			.mockResolvedValue([]);
 
 		const result = await importDicts({
@@ -297,9 +309,9 @@ describe("importDicts", () => {
 		// existingDicts 空 → dict findFirst 命中 → dictItem findFirst 命中
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([{ id: "d-1", slug: "dict1" }])
-			.mockResolvedValueOnce([{ id: "di-1" }])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([{ id: "d-1", slug: "dict1" }])
+			.mockReturnValueOnce([{ id: "di-1" }])
 			.mockResolvedValue([]);
 
 		const result = await importDicts({
@@ -316,8 +328,8 @@ describe("importDicts", () => {
 		// existingDicts 空 → dict findFirst 空（创建），未知条目被跳过
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([])
 			.mockResolvedValue([]);
 
 		const result = await importDicts({
@@ -334,11 +346,11 @@ describe("importDicts", () => {
 		// existingDicts 空 → dict1 空 → dict2 命中 → item1 空 → item2 命中
 		mockRows
 			.mockReset()
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([{ id: "d-2", slug: "existing" }])
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([{ id: "di-2" }])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([{ id: "d-2", slug: "existing" }])
+			.mockReturnValueOnce([])
+			.mockReturnValueOnce([{ id: "di-2" }])
 			.mockResolvedValue([]);
 
 		const result = await importDicts({

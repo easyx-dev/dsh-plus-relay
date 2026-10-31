@@ -121,13 +121,14 @@ export async function deleteDict(id: string) {
 		throw new Error("预置字典不允许删除");
 	}
 
+	// node:sqlite 的事务是同步的：回调内不能 await，操作用终结符 .run() 立即执行
 	const now = new Date();
-	await withTransaction(async (tx) => {
-		await tx
-			.update(dictItem)
+	withTransaction((tx) => {
+		tx.update(dictItem)
 			.set({ deletedAt: now })
-			.where(eq(dictItem.dictSlug, existing.slug));
-		await tx.update(dict).set({ deletedAt: now }).where(eq(dict.id, id));
+			.where(eq(dictItem.dictSlug, existing.slug))
+			.run();
+		tx.update(dict).set({ deletedAt: now }).where(eq(dict.id, id)).run();
 	});
 	invalidateCache();
 	await loadDictCache();
@@ -421,36 +422,41 @@ export async function importDicts(
 		itemsSkipped: 0,
 	};
 
-	await withTransaction(async (tx) => {
+	// node:sqlite 的事务是同步的：回调内不能 await，读用 .all()/.get()、写用 .run()
+	withTransaction((tx) => {
 		const importedSlugs = new Set(data.dicts.map((d) => d.slug));
-		const existingDicts = await tx
+		const existingDicts = tx
 			.select({ slug: dict.slug })
 			.from(dict)
-			.where(isNull(dict.deletedAt));
+			.where(isNull(dict.deletedAt))
+			.all();
 		for (const d of existingDicts) importedSlugs.add(d.slug);
 
 		for (const d of data.dicts) {
-			const [existing] = await tx
+			const existing = tx
 				.select()
 				.from(dict)
 				.where(and(eq(dict.slug, d.slug), isNull(dict.deletedAt)))
-				.limit(1);
+				.limit(1)
+				.get();
 			if (existing) {
-				await tx
-					.update(dict)
+				tx.update(dict)
 					.set({
 						name: d.name,
 						description: d.description ?? existing.description,
 						updatedAt: new Date(),
 					})
-					.where(eq(dict.id, existing.id));
+					.where(eq(dict.id, existing.id))
+					.run();
 				result.dictsUpdated++;
 			} else {
-				await tx.insert(dict).values({
-					name: d.name,
-					slug: d.slug,
-					description: d.description,
-				});
+				tx.insert(dict)
+					.values({
+						name: d.name,
+						slug: d.slug,
+						description: d.description,
+					})
+					.run();
 				result.dictsCreated++;
 			}
 		}
@@ -460,7 +466,7 @@ export async function importDicts(
 				result.itemsSkipped++;
 				continue;
 			}
-			const [existing] = await tx
+			const existing = tx
 				.select()
 				.from(dictItem)
 				.where(
@@ -470,10 +476,10 @@ export async function importDicts(
 						isNull(dictItem.deletedAt),
 					),
 				)
-				.limit(1);
+				.limit(1)
+				.get();
 			if (existing) {
-				await tx
-					.update(dictItem)
+				tx.update(dictItem)
 					.set({
 						label: item.label,
 						sortOrder: item.sortOrder ?? existing.sortOrder,
@@ -483,19 +489,22 @@ export async function importDicts(
 						color: item.color ?? existing.color,
 						updatedAt: new Date(),
 					})
-					.where(eq(dictItem.id, existing.id));
+					.where(eq(dictItem.id, existing.id))
+					.run();
 				result.itemsUpdated++;
 			} else {
-				await tx.insert(dictItem).values({
-					dictSlug: item.dictSlug,
-					label: item.label,
-					value: item.value,
-					sortOrder: item.sortOrder ?? 0,
-					status: item.status ?? "active",
-					extraType: item.extraType ?? null,
-					extra: item.extra ?? null,
-					color: item.color ?? null,
-				});
+				tx.insert(dictItem)
+					.values({
+						dictSlug: item.dictSlug,
+						label: item.label,
+						value: item.value,
+						sortOrder: item.sortOrder ?? 0,
+						status: item.status ?? "active",
+						extraType: item.extraType ?? null,
+						extra: item.extra ?? null,
+						color: item.color ?? null,
+					})
+					.run();
 				result.itemsCreated++;
 			}
 		}

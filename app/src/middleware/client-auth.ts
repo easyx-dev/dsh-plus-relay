@@ -4,8 +4,6 @@
  */
 
 import { createMiddleware } from "@tanstack/react-start";
-import { getCookie } from "@tanstack/react-start/server";
-import { COOKIE_NAMES } from "#/constants/cookie-names";
 import {
 	type ClientPermissionDef,
 	hasClientPermission,
@@ -36,10 +34,10 @@ export class ClientAuthError extends Error {
  * 适用场景：需要认证但不校验权限码的接口（如用户操作自己的消息）
  */
 export const clientAuthGuard = createMiddleware().server(async ({ next }) => {
-	const token = getCookie(COOKIE_NAMES.CLIENT_TOKEN);
-	const { resolveClientAuthContext } = await import(
+	const { readClientToken, resolveClientAuthContext } = await import(
 		"#/middleware/client-auth.server"
 	);
+	const token = readClientToken();
 	const ctx = await resolveClientAuthContext(token);
 	return runWithRequestContext(
 		{
@@ -61,10 +59,10 @@ export const clientAuthGuard = createMiddleware().server(async ({ next }) => {
 async function resolveClientPermContext(
 	required: ClientPermissionDef,
 ): Promise<ClientAuthContext> {
-	const token = getCookie(COOKIE_NAMES.CLIENT_TOKEN);
-	const { resolveClientAuthContext } = await import(
+	const { readClientToken, resolveClientAuthContext } = await import(
 		"#/middleware/client-auth.server"
 	);
+	const token = readClientToken();
 	const ctx = await resolveClientAuthContext(token);
 	if (!hasClientPermission(ctx.rolePermissions, required)) {
 		throw new ClientAuthError("权限不足", 403);

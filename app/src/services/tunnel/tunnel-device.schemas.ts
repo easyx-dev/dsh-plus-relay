@@ -19,24 +19,6 @@ export const tunnelDeviceListSchema = listSchema.extend({
 	status: deviceStatusSchema.optional(),
 });
 
-/** 签发注册码。 */
-export const issueEnrollCodeSchema = z.object({
-	/** 设备名：人工可读，注册时会被强制采用此值。 */
-	expectedName: z.string().min(1, "设备名不能为空").max(100),
-	/** 该设备对外的 authority，浏览器用这个域名访问。 */
-	publicHost: z
-		.string()
-		.min(1, "公开域名不能为空")
-		.max(253)
-		.regex(
-			// 与 DSH 的 trustedHosts 要求一致：裸 host[:port]，不含协议与路径。
-			/^[a-z0-9.-]+(:\d{1,5})?$/iu,
-			"公开域名必须是不含协议与路径的裸 host 或 host:port",
-		),
-	/** 有效期（分钟）；不传用服务端默认。 */
-	ttlMinutes: z.number().int().min(1).max(1440).optional(),
-});
-
 /** 停用/启用设备。 */
 export const setDeviceStatusSchema = z.object({
 	id: z.string().min(1),

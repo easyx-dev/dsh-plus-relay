@@ -53,22 +53,22 @@ export function toWireHeaders(headers: Headers): WireHeaders {
 /**
  * 把隧道回传的头表转成 `Response` 用的 `Headers`。
  *
- * `set-cookie` 需要特殊处理：插件沿用 Node 对同名多值头的约定，把多条 cookie
- * 用 `\n` 连接成一个字符串；这里拆回多条独立头，否则浏览器只会认到第一条。
+ * ## `Set-Cookie` 必须丢弃
+ *
+ * DSH 的会话 cookie 属于 **relay ↔ 目标机** 这条会话，由 relay 自己持有并注入，
+ * 浏览器只与 relay 认证。把上游 cookie 透给浏览器会立刻撞上「同名互相覆盖」：
+ * DSH 的 cookie 名只哈希 authority，同一域名下所有设备同名。
+ *
+ * 因此这里**过滤掉所有 `set-cookie`**（含非 `dsh-auth-*` 的），只保留业务头。
+ * 若将来确有需要透传的 cookie，应按名字白名单放行，而不是整体放行。
  *
  * @param wire - 隧道回传的头表。
- * @returns 响应头。
+ * @returns 响应头（已剥除 cookie）。
  */
 export function fromWireHeaders(wire: WireHeaders): Headers {
 	const headers = new Headers();
 	for (const [name, value] of Object.entries(wire)) {
-		if (name === "set-cookie") {
-			for (const one of value.split("\n")) {
-				const trimmed = one.trim();
-				if (trimmed !== "") headers.append("set-cookie", trimmed);
-			}
-			continue;
-		}
+		if (name === "set-cookie") continue;
 		try {
 			headers.set(name, value);
 		} catch {
@@ -85,6 +85,35 @@ export interface ProxiedResponse {
 	readonly body: Uint8Array;
 }
 
+/** 一次转发的目标描述。 */
+export interface ForwardTarget {
+	/** 剥掉挂载前缀后、以 `/` 开头的上游路径（含查询串）。 */
+	readonly path: string;
+	/** relay 持有的 DSH 会话 cookie（`name=value`），没有时省略。 */
+	readonly dshCookie?: string;
+}
+
+/**
+ * 剥掉设备挂载前缀，并把 relay 持有的 DSH cookie 注入头表。
+ *
+ * @param wire - 已转换的浏览器头表（会被就地修改）。
+ * @param target - 上游路径与要注入的 cookie。
+ * @returns 可直接用于隧道请求的头表。
+ */
+export function injectSession(
+	wire: WireHeaders,
+	target: ForwardTarget,
+): WireHeaders {
+	if (target.dshCookie === undefined) {
+		// 没有 relay 侧会话时，不能把浏览器可能带来的同名 cookie 透上去——
+		// 那会让 DSH 用一份 relay 无法管理的凭据做认证。
+		delete wire["cookie"];
+		return wire;
+	}
+	wire["cookie"] = target.dshCookie;
+	return wire;
+}
+
 /**
  * 经隧道转发一个普通 HTTP 请求。
  *
@@ -93,33 +122,70 @@ export interface ProxiedResponse {
  * 收全（上限由 Nitro/Node 决定），换取实现简单且不会半途丢流。
  * 大文件场景的流式优化见 docs/03-实施计划.md 的后续阶段。
  *
+ * ## 401 只重试一次（且仅在能拿到新 cookie 时）
+ *
+ * relay 持有的 DSH cookie 可能过期或被吊销。收到 401 时调用 `options.renewCookie`
+ * 拿一份新的，**重发一次**。重试是安全的：DSH 的认证发生在信任栅栏与网关层，
+ * 401 意味着请求根本没进业务处理（见 `api-request-trust.ts`，栅栏在路由之前）。
+ *
+ * 但**绝不循环**：一次请求最多重试一次。若重试仍失败，就把 401 如实回给浏览器
+ * ——那说明 token 也失效了（目标机重启且插件尚未重连上报），继续重试只会制造风暴。
+ * 请求体在重试前**只读一次**并复用同一份字节，因此不会遇到「流已被消费」。
+ *
  * @param session - 目标隧道会话。
  * @param request - 浏览器请求。
+ * @param target - 剥前缀后的上游路径与要注入的 DSH cookie。
  * @param signal - 中止信号。
- * @returns 上游响应。
+ * @param options - 可选：`renewCookie` 提供 401 后的重换回调。
+ * @returns 上游响应（可能来自重试）。
  */
 export async function proxyRequest(
 	session: TunnelSession,
 	request: Request,
+	target: ForwardTarget,
 	signal: AbortSignal,
+	options: { readonly renewCookie?: () => Promise<string | undefined> } = {},
 ): Promise<ProxiedResponse> {
-	const url = new URL(request.url);
 	const method = request.method.toUpperCase();
 
+	// 请求体只读一次；重试复用同一份内存字节（不是流，可安全重放）。
 	let body: Uint8Array | undefined;
 	if (method !== "GET" && method !== "HEAD") {
 		const buffer = await request.arrayBuffer();
 		body = buffer.byteLength === 0 ? undefined : new Uint8Array(buffer);
 	}
 
-	const response = await session.request({
-		method,
-		// 只转发路径与查询串；authority 由 `Host` 头承载，DSH 用它做 cookie 绑定。
-		path: `${url.pathname}${url.search}`,
-		headers: toWireHeaders(request.headers),
-		...(body === undefined ? {} : { body }),
-		signal,
-	});
+	const wire = toWireHeaders(request.headers);
+
+	const send = (
+		dshCookie: string | undefined,
+	): ReturnType<TunnelSession["request"]> =>
+		session.request({
+			method,
+			// 只转发**剥掉挂载前缀后**的路径与查询串；authority 由 `Host` 头承载，
+			// DSH 用它做 cookie 绑定与信任栅栏判断。
+			path: target.path,
+			headers: injectSession(
+				{ ...wire },
+				{
+					path: target.path,
+					...(dshCookie === undefined ? {} : { dshCookie }),
+				},
+			),
+			...(body === undefined ? {} : { body }),
+			signal,
+		});
+
+	let response = await send(target.dshCookie);
+
+	// cookie 失效：换一份再试一次。`renewCookie` 返回 undefined 表示无从换取
+	// （token 未上报），此时不重试，直接把 401 回给浏览器。
+	if (response.status === 401 && options.renewCookie !== undefined) {
+		const renewed = await options.renewCookie();
+		if (renewed !== undefined && renewed !== target.dshCookie) {
+			response = await send(renewed);
+		}
+	}
 
 	return {
 		status: response.status,
@@ -139,22 +205,20 @@ export async function proxyRequest(
  *
  * @param session - 目标隧道会话。
  * @param request - 浏览器的升级请求。
+ * @param target - 剥前缀后的上游路径与要注入的 DSH cookie。
  * @returns 协商结果。
  */
 export async function proxyUpgrade(
 	session: TunnelSession,
 	request: Request,
+	target: ForwardTarget,
 ): Promise<UpgradeOutcome> {
-	const url = new URL(request.url);
-	const headers = toWireHeaders(request.headers);
+	const headers = injectSession(toWireHeaders(request.headers), target);
 	// 升级必须保留这两个头及其它握手头（Sec-WebSocket-*）。
 	headers.connection = "Upgrade";
 	headers.upgrade = "websocket";
 
-	return session.upgrade({
-		path: `${url.pathname}${url.search}`,
-		headers,
-	});
+	return session.upgrade({ path: target.path, headers });
 }
 
 /**

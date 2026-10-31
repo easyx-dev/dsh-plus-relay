@@ -2,7 +2,7 @@
  * 管理端用户（admin_user）管理：CRUD 操作
  */
 import bcrypt from "bcryptjs";
-import { and, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { adminRole, adminUser } from "#/db/schema";
@@ -101,8 +101,8 @@ export async function getAdminUserList(params?: AdminUserListParams) {
 		notDeleted(adminUser.deletedAt),
 		keyword
 			? or(
-					ilike(adminUser.username, `%${keyword}%`),
-					ilike(adminUser.email, `%${keyword}%`),
+					like(adminUser.username, `%${keyword}%`),
+					like(adminUser.email, `%${keyword}%`),
 				)
 			: undefined,
 	);

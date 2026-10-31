@@ -18,23 +18,22 @@
  */
 
 import { readFileSync } from "node:fs";
-import { tunnelRegistry } from "../src/tunnel/registry.ts";
-import { TunnelSession } from "../src/tunnel/session.ts";
-import {
-	deleteDevice,
-	setDeviceStatus,
-	verifyDeviceKey,
-} from "../src/services/tunnel/tunnel-device.server.ts";
 import {
 	disconnectTunnel,
 	getTunnelDeviceList,
 	getTunnelPresenceSummary,
 	isDeviceOnline,
 } from "../src/services/tunnel/tunnel-admin.server.ts";
+import {
+	deleteDevice,
+	setDeviceStatus,
+	verifyDeviceKey,
+} from "../src/services/tunnel/tunnel-device.server.ts";
+import { tunnelRegistry } from "../src/tunnel/registry.ts";
+import { TunnelSession } from "../src/tunnel/session.ts";
 
 const deviceId = process.env.E2E_DEVICE_ID;
 const deviceKey = process.env.E2E_DEVICE_KEY;
-const publicHost = process.env.E2E_PUBLIC_HOST ?? "dev.example";
 
 if (deviceId === undefined || deviceKey === undefined) {
 	throw new Error("缺少 E2E_DEVICE_ID / E2E_DEVICE_KEY");
@@ -50,7 +49,7 @@ const check = (ok: boolean, label: string, detail = ""): void => {
 };
 
 /** 造一条假隧道，只为让注册表/断开逻辑有对象可操作。 */
-function fakeTunnel(id: string, host: string) {
+function fakeTunnel(id: string) {
 	const closed: string[] = [];
 	const peer = {
 		send: () => {},
@@ -62,7 +61,6 @@ function fakeTunnel(id: string, host: string) {
 	const result = tunnelRegistry().attach({
 		deviceId: id,
 		deviceName: "probe",
-		publicHost: host,
 		peer,
 		session,
 		connectedAt: Date.now(),
@@ -74,7 +72,11 @@ function fakeTunnel(id: string, host: string) {
 console.log("step2b: 设备密钥校验");
 {
 	const device = await verifyDeviceKey(deviceKey);
-	check(device?.id === deviceId, "正确密钥可解析到设备", device?.id ?? "undefined");
+	check(
+		device?.id === deviceId,
+		"正确密钥可解析到设备",
+		device?.id ?? "undefined",
+	);
 	const bogus = await verifyDeviceKey("definitely-not-the-key");
 	check(bogus === undefined, "错误密钥解析不到设备");
 }
@@ -83,7 +85,11 @@ console.log("step2b: 切换设备状态");
 {
 	// 停用
 	const disabled = await setDeviceStatus(deviceId, "disabled");
-	check(disabled?.status === "disabled", "设备可被停用", disabled?.status ?? "undefined");
+	check(
+		disabled?.status === "disabled",
+		"设备可被停用",
+		disabled?.status ?? "undefined",
+	);
 
 	// 停用后密钥不再通过校验（这是「停用」的实际效果）
 	const afterDisable = await verifyDeviceKey(deviceKey);
@@ -91,34 +97,45 @@ console.log("step2b: 切换设备状态");
 
 	// 重新启用
 	const enabled = await setDeviceStatus(deviceId, "active");
-	check(enabled?.status === "active", "设备可被重新启用", enabled?.status ?? "undefined");
+	check(
+		enabled?.status === "active",
+		"设备可被重新启用",
+		enabled?.status ?? "undefined",
+	);
 	const afterEnable = await verifyDeviceKey(deviceKey);
 	check(afterEnable?.id === deviceId, "启用后密钥重新可用");
 }
 
 console.log("step2b: 立即断开");
 {
-	const { closed, result } = fakeTunnel(deviceId, publicHost);
+	const { closed, result } = fakeTunnel(deviceId);
 	check(result.kind === "attached", "假隧道已登记", result.kind);
 	check(isDeviceOnline(deviceId), "注册表报告该设备在线");
 
 	const disconnected = disconnectTunnel(deviceId);
 	check(disconnected, "disconnect 返回 true（确实断开了）");
 	check(!isDeviceOnline(deviceId), "断开后注册表报告离线");
-	check(closed.length === 1, "隧道对端收到 close（不是只改数据库）", `${String(closed.length)} 次`);
+	check(
+		closed.length === 1,
+		"隧道对端收到 close（不是只改数据库）",
+		`${String(closed.length)} 次`,
+	);
 }
 
 console.log("step2b: 在线概览");
 {
 	const summary = await getTunnelPresenceSummary();
 	check(typeof summary.online === "number", "概览返回在线数");
-	check(typeof summary.total === "number" && summary.total >= 1, "概览返回设备总数");
+	check(
+		typeof summary.total === "number" && summary.total >= 1,
+		"概览返回设备总数",
+	);
 }
 
 console.log("step2b: 吊销");
 {
 	// 先登记一条隧道，验证吊销会连带断开
-	const { closed } = fakeTunnel(deviceId, publicHost);
+	const { closed } = fakeTunnel(deviceId);
 	check(isDeviceOnline(deviceId), "吊销前设备在线");
 
 	const removed = await deleteDevice(deviceId);
@@ -148,15 +165,21 @@ console.log("step2b: 权限闸门（静态断言）");
 	);
 
 	const guards = source.match(/adminPermGuard\(/g) ?? [];
-	check(guards.length >= 5, "所有 Server Function 都挂了 adminPermGuard", `${String(guards.length)} 处`);
+	check(
+		guards.length >= 4,
+		"所有 Server Function 都挂了 adminPermGuard",
+		`${String(guards.length)} 处`,
+	);
 
-	for (const perm of ["TUNNEL_VIEW", "TUNNEL_ENROLL", "TUNNEL_MANAGE"]) {
+	for (const perm of ["TUNNEL_VIEW", "TUNNEL_MANAGE"]) {
 		check(source.includes(`ADMIN_PERMISSIONS.${perm}`), `引用了权限码 ${perm}`);
 	}
 
-	const permSource = readFileSync("src/permissions/admin-permissions.ts", "utf8");
+	const permSource = readFileSync(
+		"src/permissions/admin-permissions.ts",
+		"utf8",
+	);
 	check(permSource.includes('"tunnel:view"'), "tunnel:view 权限码已注册");
-	check(permSource.includes('"tunnel:enroll"'), "tunnel:enroll 权限码已注册");
 	check(permSource.includes('"tunnel:manage"'), "tunnel:manage 权限码已注册");
 }
 

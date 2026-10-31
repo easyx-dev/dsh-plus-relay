@@ -6,13 +6,12 @@ import {
 	LockOutlined,
 	MailOutlined,
 	MessageOutlined,
-	RobotOutlined,
 	UpOutlined,
 	UserOutlined,
 } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
+import { AutofillBlocker } from "@fsdx/ui-spa/form";
 import { JsonImportButton } from "@fsdx/ui-spa/json-import-button";
-import { AutofillBlocker } from "@fsdx/ui-ssr/form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import {
 	Alert,
@@ -44,7 +43,6 @@ function AdminInitPage() {
 	const [form] = Form.useForm();
 	const [loading, setLoading] = useState(false);
 	const [smtpExpanded, setSmtpExpanded] = useState(false);
-	const [aiExpanded, setAiExpanded] = useState(false);
 	const [smsExpanded, setSmsExpanded] = useState(false);
 
 	const handleSubmit = async (values: z.infer<typeof initSchema>) => {
@@ -104,13 +102,6 @@ function AdminInitPage() {
 									if (s.user) values.smtpUser = s.user;
 									if (s.pass) values.smtpPass = s.pass;
 									if (s.from) values.smtpFrom = s.from;
-								}
-								if (json.ai && typeof json.ai === "object") {
-									setAiExpanded(true);
-									const ai = json.ai as Record<string, unknown>;
-									if (ai.baseUrl) values.aiBaseUrl = ai.baseUrl;
-									if (ai.apiKey) values.aiApiKey = ai.apiKey;
-									if (ai.model) values.aiModel = ai.model;
 								}
 								if (json.sms && typeof json.sms === "object") {
 									setSmsExpanded(true);
@@ -235,37 +226,6 @@ function AdminInitPage() {
 								</Form.Item>
 								<Form.Item name="smtpFrom">
 									<Input placeholder="发件人邮箱，如 noreply@example.com" />
-								</Form.Item>
-							</>
-						)}
-
-						<Divider>
-							<Button
-								type="link"
-								onClick={() => setAiExpanded(!aiExpanded)}
-								className="mb-2 p-0"
-							>
-								AI 接入配置（可选）
-								{aiExpanded ? <UpOutlined /> : <DownOutlined />}
-							</Button>
-						</Divider>
-
-						{aiExpanded && (
-							<>
-								<Form.Item name="aiBaseUrl">
-									<Input
-										prefix={<RobotOutlined />}
-										placeholder="API 基础地址，如 https://api.openai.com/v1"
-									/>
-								</Form.Item>
-								<Form.Item name="aiApiKey">
-									<Input.Password
-										prefix={<RobotOutlined />}
-										placeholder="API 密钥"
-									/>
-								</Form.Item>
-								<Form.Item name="aiModel">
-									<Input placeholder="模型名称，如 deepseek-chat" />
 								</Form.Item>
 							</>
 						)}

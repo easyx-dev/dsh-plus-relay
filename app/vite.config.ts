@@ -16,10 +16,28 @@ const appVersion = (
 
 const config = defineConfig({
 	resolve: { tsconfigPaths: true },
-	// @easyx/image-toolkit 以 `new Worker(new URL('./engine/worker.js', import.meta.url))`
-	// 与 `new URL('./engine/magick.wasm', import.meta.url)` 静态引用引擎资源，
-	// 需由 Vite 处理其 dist 产物；npm 依赖默认会被预打包导致资源丢失，故排除
-	optimizeDeps: { exclude: ["@easyx/image-toolkit"] },
+	// 资源与路由都在根：relay 自己占根，设备流量只占 `/d/<id>`。
+	//
+	// 历史教训：曾把 base 设成 `/dsh_relay/`，而 Nitro 只在根提供静态资源，
+	// 导致生产构建下管理页资源全 404（白屏）。现在没有前缀，base 必须保持 `/`。
+	base: "/",
+	server: {
+		// Vite dev 默认只允许 localhost 访问，其它 Host 一律 403：
+		//   Blocked request. This host ("...") is not allowed.
+		// 内网穿透/反向代理会让请求带着**公开域名**到达（Host: dsh.frp.ali.ajax.red），
+		// 因此必须显式放行，否则隧道还没连上就被 Vite 挡在门外。
+		//
+		// 允许的来源（逗号分隔，也可用 RELAY_DEV_ALLOWED_HOSTS 覆盖）：
+		//   - 生产/测试域名
+		//   - 本机回环（本地直接访问）
+		allowedHosts: (
+			process.env.RELAY_DEV_ALLOWED_HOSTS ??
+			"dsh.frp.ali.ajax.red,.localhost,localhost,127.0.0.1,[::1]"
+		)
+			.split(",")
+			.map((h) => h.trim())
+			.filter((h) => h !== ""),
+	},
 	define: {
 		__APP_VERSION__: JSON.stringify(appVersion),
 	},
@@ -34,20 +52,15 @@ const config = defineConfig({
 				client: {
 					// 服务端专属依赖：客户端误引即构建失败（captcha 引擎等服务端文件依赖 opentype.js + Buffer）；
 					// node:crypto 覆盖「中间件经 start.ts 同时进入客户端模块图」这类误引（浏览器侧只会拿到会抛错的空壳）
-					specifiers: [
-						"bcryptjs",
-						"drizzle-orm",
-						"openai",
-						"opentype.js",
-						"node:crypto",
-					],
+					specifiers: ["bcryptjs", "drizzle-orm", "opentype.js", "node:crypto"],
 				},
 			},
 		}),
 		viteReact(),
 		// Nitro 仅负责打包，server.ts 由 Nitro 自动检测作为 server entry。
-		// - serverDir 打开目录扫描，使 app/server/routes/ 下的文件（含隧道 WebSocket 端点）
-		//   被自动注册；默认为 false，不扫描。
+		// - serverDir 打开目录扫描，让 app/server/middleware 与 app/server/plugins
+		//   生效（隧道 HTTP 回灌、强制 HTTPS、HSTS、WebSocket 分发都在这里）；
+		//   Nitro 不注册任何文件路由，升级分发由 middleware/websocket.ts 完成。
 		// - features.websocket 打开 CrossWS 运行时支持，隧道端点依赖 peer.send 等能力。
 		nitro({
 			features: { websocket: true },

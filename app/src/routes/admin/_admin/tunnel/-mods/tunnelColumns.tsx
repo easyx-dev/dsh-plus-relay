@@ -18,7 +18,7 @@ import {
 	TableOperate,
 	type TableOperateMoreItem,
 } from "@fsdx/ui-spa/table";
-import { Typography } from "antd";
+import { Space, Tag, Typography } from "antd";
 import type { TunnelDeviceRow } from "#/services/tunnel/tunnel-admin.server";
 import type { SortProps } from "#/utils/use-list-query";
 
@@ -96,12 +96,50 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 			...options.sortProps("name"),
 		},
 		{
-			title: "公开域名",
-			dataIndex: "publicHost",
-			key: "publicHost",
+			title: "归属用户",
+			dataIndex: "ownerUsername",
+			key: "ownerUsername",
 			width: COLUMN_WIDTH.shortText,
-			...options.sortProps("publicHost"),
-			render: (value: string) => <code className="text-xs">{value}</code>,
+			ellipsis: true,
+			render: (value: string | null) =>
+				value === null ? (
+					<Tag>无主</Tag>
+				) : (
+					<Typography.Text>{value}</Typography.Text>
+				),
+		},
+		{
+			title: "设备入口",
+			dataIndex: "id",
+			key: "mount",
+			width: COLUMN_WIDTH.text,
+			render: (_value: string, record: TunnelDeviceRow) => {
+				// 设备的唯一对外标识就是主键：relay 按 `/d/<id>/` 分流到该隧道。
+				//
+				// 用原生 <a> 而非 TanStack Router 的 <Link>：`/d/<id>/` 是**隧道路径**，
+				// 由 Nitro 中间件处理，不属于前端路由表；用 <Link> 会被 Router 当作
+				// 内部路由并触发一次无意义的客户端跳转。
+				const mount = `/d/${record.id}/`;
+				const online = record.online;
+				return (
+					<Space size={4}>
+						{online ? (
+							<a href={mount} target="_blank" rel="noreferrer">
+								{mount}
+							</a>
+						) : (
+							// 离线时点开只会得到 503，不如照常给出路径但标明不可用。
+							<Typography.Text type="secondary" style={{ fontSize: 12 }}>
+								<code>{mount}</code>
+							</Typography.Text>
+						)}
+						<Typography.Text
+							copyable={{ text: mount }}
+							style={{ fontSize: 12 }}
+						/>
+					</Space>
+				);
+			},
 		},
 		{
 			title: "状态",
@@ -133,20 +171,9 @@ export function tunnelDeviceColumns(options: TunnelDeviceColumnsOptions) {
 			title: "最近接入",
 			dataIndex: "lastSeenAt",
 			key: "lastSeenAt",
-			width: 165,
+			width: COLUMN_WIDTH.time,
 			...options.sortProps("lastSeenAt"),
 			valueType: "dateTimeMinute",
-		},
-		{
-			title: "密钥指纹",
-			dataIndex: "keyFingerprint",
-			key: "keyFingerprint",
-			width: COLUMN_WIDTH.shortText,
-			render: (value: string) => (
-				<Typography.Text code className="text-xs">
-					{value}
-				</Typography.Text>
-			),
 		},
 		{
 			title: "操作",
