@@ -3,8 +3,6 @@
  * 仅服务端使用（鉴权中间件 / 登录 SFn / 测试）；纯常量可在客户端安全引用
  */
 export const COOKIE_NAMES = {
-	/** 管理端 JWT Token Cookie */
+	/** 管理端 JWT Token Cookie（单人部署下也是唯一的登录态） */
 	ADMIN_TOKEN: "admin_token",
-	/** 客户端 JWT Token Cookie */
-	CLIENT_TOKEN: "client_token",
 } as const;

@@ -28,7 +28,8 @@ export function isInfrastructurePath(pathname: string): boolean {
  *
  * Nitro 的全局中间件对**所有**请求运行，包括升级请求。若隧道 HTTP 中间件
  * 不跳过升级，它会把设备 mux 路径当成普通 GET 代理进隧道，于是真实的 101
- * 握手永远到不了 WebSocket 分发中间件（`server/middleware/websocket.ts`）。
+ * 握手永远到不了 WebSocket 路由（`server/routes/tunnel.ts` 与
+ * `server/routes/d/[id]/[...rest].ts`）。
  *
  * @param request - 请求对象。
  * @returns 是否为升级请求。

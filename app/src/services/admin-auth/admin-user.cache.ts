@@ -12,6 +12,8 @@ export interface CachedAdminUser {
 	isRoot: boolean;
 	adminRoleIds: string[];
 	status: string;
+	/** 令牌版本：鉴权时与 JWT 载荷里的 `v` 比对，用于改密后立即失效 */
+	tokenVersion: number;
 }
 
 /** 管理员用户缓存：key = userId，TTL 5 分钟避免频繁查库 */

@@ -1,5 +1,5 @@
 /**
- * 设备绑定码表：把「目标机上的插件」与「relay 上的客户端账号」连接起来的一次性凭据。
+ * 设备绑定码表：把「目标机上的插件」与「relay 上的账号」连接起来的一次性凭据。
  *
  * ## 流程
  *
@@ -24,8 +24,8 @@
  *
  * ## 唯一的接入通道
  *
- * 本流程是设备进入 relay 的唯一方式：设备**必然**归属某个已登录的客户端用户
- * （管理员只负责事后管理，见 `services/tunnel/tunnel-admin.server.ts`）。
+ * 本流程是设备进入 relay 的唯一方式：设备**必然**归属某个已登录的账号
+ * （管理员只负责事后管理，见 `services/device/device-admin.server.ts`）。
  */
 
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
@@ -49,7 +49,7 @@ export const tunnelBindCode = sqliteTable(
 		dshVersion: text("dsh_version"),
 		/** 过期时刻。设备码短时有效，避免长期挂着的待批准请求。 */
 		expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-		/** 被哪个客户端用户批准；非空即已批准。 */
+		/** 被哪个账号批准（当前为管理端账号 id）；非空即已批准。 */
 		approvedByUserId: text("approved_by_user_id"),
 		/** 批准时刻。 */
 		approvedAt: integer("approved_at", { mode: "timestamp_ms" }),

@@ -5,7 +5,6 @@
 
 import {
 	AppstoreOutlined,
-	AuditOutlined,
 	BarChartOutlined,
 	BookOutlined,
 	ClusterOutlined,
@@ -21,7 +20,6 @@ import {
 	SettingOutlined,
 	StockOutlined,
 	TableOutlined,
-	TeamOutlined,
 } from "@ant-design/icons";
 import type { ComponentType } from "react";
 
@@ -49,16 +47,10 @@ export const NAV_GROUPS: NavGroup[] = [
 		label: "用户与权限",
 		items: [
 			{ key: "/admin/users/admins", label: "管理员", icon: IdcardOutlined },
-			{ key: "/admin/users/clients", label: "客户端用户", icon: TeamOutlined },
 			{
 				key: "/admin/admin-roles",
 				label: "管理端角色",
 				icon: AppstoreOutlined,
-			},
-			{
-				key: "/admin/client-roles",
-				label: "客户端角色",
-				icon: AuditOutlined,
 			},
 		],
 	},
@@ -78,8 +70,8 @@ export const NAV_GROUPS: NavGroup[] = [
 		items: [
 			{ key: "/admin/config", label: "系统配置", icon: SettingOutlined },
 			{
-				key: "/admin/tunnel",
-				label: "隧道设备",
+				key: "/admin/devices",
+				label: "设备",
 				icon: ClusterOutlined,
 			},
 			{ key: "/admin/dicts", label: "字典管理", icon: BookOutlined },

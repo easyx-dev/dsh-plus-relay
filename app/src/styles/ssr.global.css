@@ -37,7 +37,7 @@
  * :root 兜底默认亮色，保证初始 HTML 无 data-theme（如错误页）时正常渲染
  * ======================================== */
 :root,
-[data-theme="client-neutral-light"] {
+[data-theme="public-neutral-light"] {
 	--s-primary: var(--t-brand-900);
 	--s-primary-hover: var(--t-brand-800);
 	--s-primary-active: var(--t-neutral-1000);
@@ -75,7 +75,7 @@
 /* ========================================
  * 语义变量 — 暗色主题
  * ======================================== */
-[data-theme="client-neutral-dark"] {
+[data-theme="public-neutral-dark"] {
 	--s-primary: var(--t-brand-100);
 	--s-primary-hover: var(--t-brand-200);
 	--s-primary-active: var(--t-neutral-0);

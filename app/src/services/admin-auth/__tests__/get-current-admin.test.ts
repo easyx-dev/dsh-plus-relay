@@ -49,6 +49,7 @@ describe("getCurrentAdmin", () => {
 			userId: "admin-1",
 			username: "admin",
 			userType: "admin",
+			v: 0,
 		});
 		// 用户存在（非 root），随后查询角色
 		mockRows
@@ -62,6 +63,7 @@ describe("getCurrentAdmin", () => {
 					adminRoleIds: ["role-1"],
 					status: "active",
 					deletedAt: null,
+					tokenVersion: 0,
 				},
 			])
 			.mockResolvedValue([{ name: "编辑者" }]);
@@ -103,6 +105,7 @@ describe("getCurrentAdmin", () => {
 			userId: "admin-1",
 			username: "admin",
 			userType: "admin",
+			v: 0,
 		});
 		// 用户存在（非 root），随后查询角色名称
 		mockRows
@@ -116,6 +119,7 @@ describe("getCurrentAdmin", () => {
 					adminRoleIds: ["role-1"],
 					status: "active",
 					deletedAt: null,
+					tokenVersion: 0,
 				},
 			])
 			.mockResolvedValue([{ name: "编辑者" }, { name: "审核者" }]);
@@ -148,6 +152,29 @@ describe("getCurrentAdmin", () => {
 		]);
 
 		const result = await getCurrentAdmin("valid-token");
+		expect(result).toBeNull();
+	});
+
+	it("令牌版本落后于账号（改密后）返回 null，而不是继续认这份 token", async () => {
+		mockVerifyToken.mockResolvedValue({
+			userId: "admin-1",
+			username: "admin",
+			userType: "admin",
+			v: 1,
+		});
+		mockRows.mockReset().mockResolvedValue([
+			{
+				id: "admin-1",
+				username: "admin",
+				email: "a@t.com",
+				status: "active",
+				deletedAt: null,
+				// 改过一次密码：数据库版本比 token 里的新
+				tokenVersion: 2,
+			},
+		]);
+
+		const result = await getCurrentAdmin("stale-token");
 		expect(result).toBeNull();
 	});
 });

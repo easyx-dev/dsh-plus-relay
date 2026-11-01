@@ -17,9 +17,13 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
-import { pollBind } from "#/services/tunnel/tunnel-bind.server";
+import { pollBind } from "#/services/device/device-bind.server";
 import { logger } from "#/shared-services/logger";
 import { apiJson } from "#/utils/api-json";
+import {
+	consumeBindRateLimit,
+	rateLimitedResponse,
+} from "#/utils/bind-rate-limit";
 
 /** 请求体形状。 */
 interface PollBody {
@@ -30,6 +34,12 @@ export const Route = createFileRoute("/api/tunnel/bind/poll")({
 	server: {
 		handlers: {
 			POST: async ({ request }) => {
+				// 插件是 2 秒一次轮询（最长等 10 分钟 ≈ 300 次），因此 poll 有独立的、
+				// 放得很开的配额；真正的兜底是进程级总闸门。
+				const limited = consumeBindRateLimit("poll");
+				if (limited !== undefined)
+					return rateLimitedResponse(limited.retryAfterMs);
+
 				let body: PollBody;
 				try {
 					body = (await request.json()) as PollBody;

@@ -4,7 +4,7 @@
  * 一个会话对应插件的一条 WebSocket 连接（即一台设备）。所有逻辑流都在
  * 这条连接上多路复用，因此会话持有流表，并负责：
  *
- *   - 分配流 id 并保证在流结束前不复用（见 dsh-plus/docs/06 §7 ⚠️ 6）
+ *   - 分配流 id 并保证在流结束前不复用（见插件仓 dsh-plus-plugin/docs/06-隧道协议.md §7 ⚠️ 6）
  *   - 把出站方向编码成控制帧/数据帧
  *   - 把入站帧路由回对应的流
  *   - 浏览端断开时发送 `cancel`，让插件释放上游资源
@@ -30,6 +30,7 @@ import {
 import type {
 	HttpResponse,
 	HttpStreamRecord,
+	StreamingStreamRecord,
 	StreamRecord,
 	WebSocketPeer,
 } from "./types.js";
@@ -39,6 +40,18 @@ const HTTP_TIMEOUT_MS = 300_000;
 
 /** 升级协商超时（毫秒）。 */
 const UPGRADE_TIMEOUT_MS = 15_000;
+
+/** 响应体队列的高水位：这是「上游可以继续推」的余量，不是硬上限。 */
+const STREAM_HIGH_WATER_MARK = 8 * 1024 * 1024;
+
+/**
+ * 消费者（浏览器）落后多少字节就放弃这条流。
+ *
+ * 没有这个上限时，「快上游 + 慢浏览器」（大文件下载、持续输出的长连接）
+ * 会把整段响应无限攒在 relay 进程里。宁可让这条流以明确错误结束，
+ * 也不要把容器内存打满——那会连带影响所有设备。
+ */
+const STREAM_BACKLOG_LIMIT = 32 * 1024 * 1024;
 
 /** 会话事件回调。 */
 export interface SessionHooks {
@@ -61,8 +74,15 @@ export interface RequestOptions {
 	readonly path: string;
 	/** 必须原样透传 `host`：DSH 的 cookie 绑定该 authority。 */
 	readonly headers: WireHeaders;
-	/** 请求体。 */
+	/** 请求体（整体，可重放）。 */
 	readonly body?: Uint8Array;
+	/**
+	 * 流式请求体：与 {@link body} 二选一。
+	 *
+	 * 大上传走这里——边读边发 body 帧，中转进程不再把整个请求体攒在内存里。
+	 * 代价是这条请求**不可重放**（401 重试会被调用方跳过）。
+	 */
+	readonly bodyStream?: ReadableStream<Uint8Array>;
 	/** 中止信号：触发时向插件发送 `cancel`。 */
 	readonly signal?: AbortSignal;
 }
@@ -87,6 +107,13 @@ export type UpgradeOutcome =
 	  }
 	| { readonly kind: "error"; readonly message: string };
 
+/** 一次流式 HTTP 请求的结果：响应头已就绪，响应体边走边读。 */
+export interface StreamingResponse {
+	readonly status: number;
+	readonly headers: Record<string, string>;
+	readonly body: ReadableStream<Uint8Array>;
+}
+
 /** 浏览器侧套接字句柄（由代理层提供）。 */
 export interface SocketHandlers {
 	/** 收到来自插件的字节。 */
@@ -110,9 +137,6 @@ export class TunnelSession {
 	private nextId = 1;
 	private closed = false;
 	private framing: Framing | undefined;
-	private readonly ready: Promise<Framing>;
-	private markReady: ((framing: Framing) => void) | undefined;
-	private rejectReady: ((error: Error) => void) | undefined;
 
 	/**
 	 * @param peer - 隧道对端。
@@ -121,44 +145,15 @@ export class TunnelSession {
 	constructor(
 		private readonly peer: WebSocketPeer,
 		private readonly hooks: SessionHooks = {},
-	) {
-		this.ready = new Promise<Framing>((resolve, reject) => {
-			this.markReady = resolve;
-			this.rejectReady = reject;
-		});
-		// 协商失败不应产生未处理的 rejection；调用方通过 await 感知。
-		this.ready.catch(() => {});
-	}
+	) {}
 
 	private report(message: string): void {
 		this.hooks.report?.(message);
 	}
 
-	/** 当前 framing（协商完成前为 undefined）。 */
-	get currentFraming(): Framing | undefined {
-		return this.framing;
-	}
-
 	/** 已终结标志。 */
 	get isClosed(): boolean {
 		return this.closed;
-	}
-
-	/** 当前活跃流数量（诊断用）。 */
-	get openStreams(): number {
-		return this.streams.size;
-	}
-
-	/** 等待 framing 协商完成。 */
-	async whenReady(timeoutMs = 10_000): Promise<Framing> {
-		const timeout = new Promise<never>((_, reject) => {
-			const timer = setTimeout(
-				() => reject(new Error("tunnel handshake timed out")),
-				timeoutMs,
-			);
-			timer.unref?.();
-		});
-		return Promise.race([this.ready, timeout]);
 	}
 
 	// -------------------------------------------------------------------------
@@ -225,7 +220,6 @@ export class TunnelSession {
 				}
 				const chosen = pickFraming(frame.framing);
 				this.framing = chosen;
-				this.markReady?.(chosen);
 				// 插件上报的 launch token：relay 据此换取 DSH 会话 cookie 并自行持有。
 				this.hooks.onToken?.(frame.token ?? "");
 				this.sendText(
@@ -244,14 +238,20 @@ export class TunnelSession {
 					return;
 				}
 				this.framing = frame.framing;
-				this.markReady?.(frame.framing);
 				return;
 			}
 			case "res": {
-				const stream = this.httpStream(frame.id);
-				if (stream === undefined) return;
-				stream.status = frame.status;
-				stream.headers = frame.headers;
+				const record = this.streams.get(frame.id);
+				if (record === undefined) return;
+				if (record.kind === "stream") {
+					record.status = frame.status;
+					record.headers = frame.headers;
+					record.resolveHeaders(frame.status, frame.headers);
+					return;
+				}
+				if (record.kind !== "http") return;
+				record.status = frame.status;
+				record.headers = frame.headers;
 				return;
 			}
 			case "upgraded": {
@@ -278,9 +278,16 @@ export class TunnelSession {
 				if (stream === undefined) return;
 				if (stream.kind === "socket") {
 					// 上游正常结束：绑定过就收尾，否则记下原因待绑定后处理。
-					if (stream.end !== undefined) stream.end("upstream done");
-					else stream.closedReason = "upstream done";
-					this.release(frame.id);
+					if (stream.end !== undefined) {
+						stream.end("upstream done");
+						this.release(frame.id);
+					} else {
+						this.deferEnd(frame.id, "upstream done");
+					}
+					return;
+				}
+				if (stream.kind === "stream") {
+					this.settleStream(stream);
 					return;
 				}
 				this.settleHttp(stream);
@@ -290,11 +297,27 @@ export class TunnelSession {
 				const stream = this.streams.get(frame.id);
 				if (stream === undefined) return;
 				if (stream.kind === "socket") {
-					if (stream.end !== undefined) stream.end(frame.message);
-					else stream.closedReason = frame.message;
-				} else {
-					stream.reject(new Error(frame.message));
+					if (stream.end !== undefined) {
+						stream.end(frame.message);
+						this.release(frame.id);
+					} else {
+						this.deferEnd(frame.id, frame.message);
+					}
+					return;
 				}
+				if (stream.kind === "stream") {
+					const error = new Error(frame.message);
+					stream.settled = true;
+					this.streams.delete(frame.id);
+					stream.rejectHeaders(error);
+					try {
+						stream.controller.error(error);
+					} catch {
+						// 消费者可能已经取消。
+					}
+					return;
+				}
+				stream.reject(new Error(frame.message));
 				this.release(frame.id);
 				return;
 			}
@@ -315,6 +338,36 @@ export class TunnelSession {
 	private routeData(id: StreamId, kind: DataKind, payload: Uint8Array): void {
 		const stream = this.streams.get(id);
 		if (stream === undefined) return;
+
+		if (stream.kind === "stream") {
+			if (kind !== "data") return;
+			// 反压：这个流按**字节**计高水位，desiredSize 转负说明消费者落后。
+			// 落后超过上限就中断这条流——宁可让它明确失败，也不要无限攒在内存里，
+			// 那会连带打掉容器里的所有设备。
+			const desired = stream.controller.desiredSize;
+			if (desired !== null && -desired > STREAM_BACKLOG_LIMIT) {
+				const error = new Error(
+					"响应体在 relay 侧积压过多（接收方过慢），已中断这条流",
+				);
+				this.report(error.message);
+				this.sendControl({ t: "cancel", id, reason: "relay backlog" });
+				stream.settled = true;
+				this.streams.delete(id);
+				try {
+					stream.controller.error(error);
+				} catch {
+					// 消费者可能已经取消。
+				}
+				return;
+			}
+			try {
+				stream.controller.enqueue(new Uint8Array(payload));
+			} catch {
+				// 消费者已取消：释放流，避免继续占用 id。
+				this.release(id);
+			}
+			return;
+		}
 
 		if (stream.kind === "socket") {
 			if (kind !== "socket") return;
@@ -347,6 +400,18 @@ export class TunnelSession {
 			headers: stream.headers,
 			body: concat(stream.chunks),
 		});
+	}
+
+	/** 完成一条流式 HTTP 响应（上游正常结束）。 */
+	private settleStream(stream: StreamingStreamRecord): void {
+		if (stream.settled) return;
+		stream.settled = true;
+		this.streams.delete(stream.id);
+		try {
+			stream.controller.close();
+		} catch {
+			// 消费者可能已经取消。
+		}
 	}
 
 	/** 通知升级协商的等待者。 */
@@ -414,6 +479,151 @@ export class TunnelSession {
 	}
 
 	/**
+	 * 发起一个流式 HTTP 请求。
+	 *
+	 * 与 {@link request} 的区别：收到 `res` 帧就返回（响应头先给浏览器），
+	 * 后续 `data` 帧直接推进响应体。SSE、终端输出这类长连接只能走这里，
+	 * 否则浏览器要等到 `done` 才拿到第一个字节。
+	 *
+	 * @param options - 方法、路径、头与可选的请求体。
+	 * @returns 状态码、响应头与响应体流。
+	 */
+	async stream(options: RequestOptions): Promise<StreamingResponse> {
+		if (this.closed) throw new Error("隧道会话已关闭");
+		const id = this.allocateId();
+
+		let controller!: ReadableStreamDefaultController<Uint8Array>;
+		let resolveHeaders!: (
+			status: number,
+			headers: Record<string, string>,
+		) => void;
+		let rejectHeaders!: (error: Error) => void;
+		const headers = new Promise<{
+			status: number;
+			headers: Record<string, string>;
+		}>((resolve, reject) => {
+			resolveHeaders = (status, value) => resolve({ status, headers: value });
+			rejectHeaders = reject;
+		});
+		// 消费者可能在响应头到达前就取消；避免未处理的 rejection。
+		headers.catch(() => {});
+
+		const body = new ReadableStream<Uint8Array>(
+			{
+				start: (streamController) => {
+					controller = streamController;
+				},
+				cancel: () => {
+					this.sendControl({ t: "cancel", id, reason: "browser aborted" });
+					this.release(id);
+				},
+			},
+			// 按**字节**计高水位：默认策略按分片数计，一个 1 KB 的分片和一个 8 MB 的
+			// 分片同样算 1，量不出真实积压，反压上限也就无从判断。
+			new ByteLengthQueuingStrategy({ highWaterMark: STREAM_HIGH_WATER_MARK }),
+		);
+
+		const record: StreamingStreamRecord = {
+			kind: "stream",
+			id,
+			status: 502,
+			headers: {},
+			settled: false,
+			createdAt: Date.now(),
+			controller,
+			resolveHeaders: (status, value) => resolveHeaders(status, value),
+			rejectHeaders: (error) => rejectHeaders(error),
+		};
+		this.streams.set(id, record);
+
+		this.sendControl({
+			t: "req",
+			id,
+			method: options.method,
+			path: options.path,
+			headers: options.headers,
+		});
+		this.pumpRequestBody(id, options);
+
+		const onAbort = (): void => {
+			this.sendControl({ t: "cancel", id, reason: "browser aborted" });
+			const current = this.streams.get(id);
+			if (current?.kind === "stream" && !current.settled) {
+				current.settled = true;
+				this.streams.delete(id);
+				current.rejectHeaders(new Error("请求已中止"));
+				try {
+					current.controller.error(new Error("请求已中止"));
+				} catch {
+					// 已取消。
+				}
+			}
+		};
+		options.signal?.addEventListener("abort", onAbort, { once: true });
+
+		try {
+			const info = await this.withTimeout(headers, id);
+			return { status: info.status, headers: info.headers, body };
+		} catch (error) {
+			options.signal?.removeEventListener("abort", onAbort);
+			this.sendControl({ t: "cancel", id, reason: "client failed" });
+			try {
+				controller.error(error);
+			} catch {
+				// 已取消。
+			}
+			throw error;
+		}
+	}
+
+	/**
+	 * 发送请求体（整体或流式），完成后发 `end` 帧。
+	 *
+	 * 顺序不能颠倒：插件以 `end` 帧触发上游请求。流式请求体**边读边发**，
+	 * 中转进程的内存占用与请求体大小无关（见 `RequestOptions.bodyStream`）。
+	 *
+	 * @param id - 流 id。
+	 * @param options - 请求参数。
+	 */
+	private pumpRequestBody(id: StreamId, options: RequestOptions): void {
+		if (options.body !== undefined) {
+			this.sendData("body", id, options.body);
+			this.sendControl({ t: "end", id });
+			return;
+		}
+		const bodyStream = options.bodyStream;
+		if (bodyStream === undefined) {
+			this.sendControl({ t: "end", id });
+			return;
+		}
+
+		const reader = bodyStream.getReader();
+		void (async () => {
+			try {
+				for (;;) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					// 流已被释放（浏览器取消、超时）：停止读取，别再把字节推进隧道。
+					if (!this.streams.has(id)) {
+						void reader.cancel("stream released");
+						return;
+					}
+					this.sendData("body", id, value);
+				}
+				this.sendControl({ t: "end", id });
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error);
+				this.report(`读取请求体失败：${reason}`);
+				// 必须连等待响应头的那个 Promise 一起拒绝：否则调用方会一直挂在
+				// `stream()` 上，直到 5 分钟超时才报错。
+				this.abortStream(id, new Error(`请求体读取失败：${reason}`));
+			} finally {
+				reader.releaseLock();
+			}
+		})();
+	}
+
+	/**
 	 * 发起一次 WebSocket 升级协商。
 	 *
 	 * 成功后返回流 id；调用方在浏览器套接字就绪后调用 {@link bindSocket}
@@ -444,16 +654,33 @@ export class TunnelSession {
 			headers: options.headers,
 		});
 
+		// 协商成功与超时必须互斥，且**成功之后必须撤掉定时器**：
+		// 定时器到点会 release(id)，而成功的套接字流仍挂在这个 id 上——
+		// 不撤的话，每条 mux 都会在建立 15 秒后被从流表里删掉，
+		// 双向数据随后被静默丢弃（且浏览器关闭不再通知插件释放上游）。
+		let settled = false;
+		let settleTimeout: (() => void) | undefined;
+		const timer = setTimeout(() => {
+			if (settled) return;
+			settled = true;
+			this.upgradeWaiters.delete(id);
+			this.release(id);
+			settleTimeout?.();
+		}, UPGRADE_TIMEOUT_MS);
+		timer.unref?.();
+
 		const timeout = new Promise<UpgradeOutcome>((resolve) => {
-			const timer = setTimeout(() => {
-				this.upgradeWaiters.delete(id);
-				this.release(id);
+			settleTimeout = () => {
 				resolve({ kind: "error", message: "升级协商超时" });
-			}, UPGRADE_TIMEOUT_MS);
-			timer.unref?.();
+			};
 		});
 
-		return Promise.race([outcome, timeout]);
+		try {
+			return await Promise.race([outcome, timeout]);
+		} finally {
+			settled = true;
+			clearTimeout(timer);
+		}
 	}
 
 	/**
@@ -508,7 +735,6 @@ export class TunnelSession {
 	dispose(reason: string): void {
 		if (this.closed) return;
 		this.closed = true;
-		this.rejectReady?.(new Error(`隧道已关闭：${reason}`));
 
 		for (const [id, stream] of [...this.streams]) {
 			this.streams.delete(id);
@@ -516,6 +742,14 @@ export class TunnelSession {
 			if (stream.kind === "socket") {
 				if (stream.end !== undefined) stream.end(reason);
 				else stream.closedReason = reason;
+			} else if (stream.kind === "stream") {
+				const error = new Error(`隧道已关闭：${reason}`);
+				stream.rejectHeaders(error);
+				try {
+					stream.controller.error(error);
+				} catch {
+					// 消费者可能已经取消。
+				}
 			} else {
 				stream.reject(new Error(`隧道已关闭：${reason}`));
 			}
@@ -527,19 +761,6 @@ export class TunnelSession {
 		}
 
 		this.hooks.onClosed?.(reason);
-	}
-
-	/** 清理超时的流。 */
-	sweep(): void {
-		const now = Date.now();
-		for (const [id, stream] of [...this.streams]) {
-			if (stream.kind === "socket" || now - stream.createdAt <= HTTP_TIMEOUT_MS)
-				continue;
-			stream.settled = true;
-			this.streams.delete(id);
-			this.report(`流 ${String(id)} 超时，已释放`);
-			stream.reject(new Error("流超时"));
-		}
 	}
 
 	/** 分配一个流 id：始终递增，回绕时跳过仍在使用中的 id。 */
@@ -554,10 +775,7 @@ export class TunnelSession {
 	}
 
 	/** 为一次等待加超时，并在超时时释放流。 */
-	private async withTimeout(
-		promise: Promise<HttpResponse>,
-		id: StreamId,
-	): Promise<HttpResponse> {
+	private async withTimeout<T>(promise: Promise<T>, id: StreamId): Promise<T> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => {
@@ -570,6 +788,53 @@ export class TunnelSession {
 			return await Promise.race([promise, timeout]);
 		} finally {
 			if (timer !== undefined) clearTimeout(timer);
+		}
+	}
+
+	/**
+	 * 上游在浏览器套接字绑定之前就结束了。
+	 *
+	 * 此时**不能**删记录：`pending` 里可能还压着绑定前到达的字节，
+	 * 绑定后要按序补发并立刻收尾（否则浏览器侧只能看到一个 1011）。
+	 * 而如果浏览器始终没打开套接字，这条残留记录就得靠一个兜底定时器回收，
+	 * 否则每出现一次这种情况就泄漏一条流。
+	 *
+	 * @param id - 流 id。
+	 * @param reason - 上游结束的原因。
+	 */
+	private deferEnd(id: StreamId, reason: string): void {
+		const stream = this.streams.get(id);
+		if (stream?.kind !== "socket") return;
+		stream.closedReason = reason;
+		const timer = setTimeout(() => {
+			const current = this.streams.get(id);
+			if (current === stream && current.write === undefined) this.release(id);
+		}, UPGRADE_TIMEOUT_MS);
+		timer.unref?.();
+	}
+
+	/**
+	 * 中止一条流式请求：拒绝等待中的响应头，并终结响应体。
+	 *
+	 * @param id - 流 id。
+	 * @param error - 抛给调用方的错误。
+	 */
+	private abortStream(id: StreamId, error: Error): void {
+		const current = this.streams.get(id);
+		if (current === undefined) return;
+		this.sendControl({ t: "cancel", id, reason: error.message });
+		if (current.kind !== "stream") {
+			this.release(id);
+			return;
+		}
+		if (current.settled) return;
+		current.settled = true;
+		this.streams.delete(id);
+		current.rejectHeaders(error);
+		try {
+			current.controller.error(error);
+		} catch {
+			// 消费者可能已经取消。
 		}
 	}
 

@@ -21,6 +21,14 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # 认证 Cookie Secure 标志（可选）：线上未启用 HTTPS 时须设 COOKIE_SECURE=false
       COOKIE_SECURE: ${COOKIE_SECURE:-}
+      # 对外 origin：只有配成 https:// 才会启用「强制 HTTPS + HSTS」。
+      # 不转发进容器的话，.env 里写了也白写——容器看到的是空值，等于永远不强制。
+      RELAY_PUBLIC_ORIGIN: ${RELAY_PUBLIC_ORIGIN:-}
+      # HSTS 扩展项（可选，默认都不加）
+      HSTS_INCLUDE_SUBDOMAINS: ${HSTS_INCLUDE_SUBDOMAINS:-}
+      HSTS_PRELOAD: ${HSTS_PRELOAD:-}
+      # 敏感系统配置的加密主密钥（可选；启用敏感配置后即为必填）
+      CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}
     volumes:
       - ./.volumes/app:/app/data
     logging:

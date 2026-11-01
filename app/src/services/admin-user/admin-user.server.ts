@@ -2,7 +2,7 @@
  * 管理端用户（admin_user）管理：CRUD 操作
  */
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, isNull, like, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { adminRole, adminUser } from "#/db/schema";
@@ -28,7 +28,8 @@ import type {
  */
 export type AdminUserRecord = Omit<
 	typeof adminUser.$inferSelect,
-	"passwordHash" | "deletedAt"
+	// tokenVersion 是鉴权内部状态（改密后自增以作废旧令牌），不属于对外字段。
+	"passwordHash" | "deletedAt" | "tokenVersion"
 >;
 
 /** 管理员列表项（含角色名称数组） */
@@ -236,9 +237,15 @@ export async function resetAdminPassword(
 	const passwordHash = await bcrypt.hash(newPassword, 12);
 	const [record] = await db
 		.update(adminUser)
-		.set({ passwordHash, updatedAt: new Date() })
+		// tokenVersion 自增 = 让该账号**已签发**的 JWT 全部失效（见 resolveAdminAuthContext）。
+		.set({
+			passwordHash,
+			tokenVersion: sql`${adminUser.tokenVersion} + 1`,
+			updatedAt: new Date(),
+		})
 		.where(and(eq(adminUser.id, id), notDeleted(adminUser.deletedAt)))
 		.returning();
+	if (record) clearAdminUserCache(id);
 	return !!record;
 }
 
@@ -270,7 +277,12 @@ export async function resetAdminPasswordByEmail(
 	const passwordHash = await bcrypt.hash(password, 12);
 	const [record] = await db
 		.update(adminUser)
-		.set({ passwordHash, updatedAt: new Date() })
+		// 同 resetAdminPassword：改密即作废该账号已签发的全部 JWT。
+		.set({
+			passwordHash,
+			tokenVersion: sql`${adminUser.tokenVersion} + 1`,
+			updatedAt: new Date(),
+		})
 		.where(eq(adminUser.id, user.id))
 		.returning();
 

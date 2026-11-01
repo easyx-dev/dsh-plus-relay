@@ -7,7 +7,6 @@
 
 import { createMiddleware } from "@tanstack/react-start";
 import { AdminAuthError } from "#/middleware/admin-auth";
-import { ClientAuthError } from "#/middleware/client-auth";
 import { logger } from "#/shared-services/logger";
 import {
 	serverFunctionDurationSeconds,
@@ -54,10 +53,7 @@ export const sfErrorLogger = createMiddleware({ type: "function" }).server(
 				sfn: serverFnMeta.name,
 				file: serverFnMeta.filename,
 			};
-			const isAuthError =
-				error instanceof AdminAuthError || error instanceof ClientAuthError;
-
-			if (isAuthError) {
+			if (error instanceof AdminAuthError) {
 				// 鉴权失败：warn 级别（预期行为，但需审计记录）
 				logger.warn(
 					{
@@ -89,7 +85,7 @@ export const sfErrorLogger = createMiddleware({ type: "function" }).server(
 			// （框架 ShallowErrorPlugin 仅序列化 Error 的 message，自定义属性无法过界）
 			if (clientError instanceof Error) {
 				clientError.message = appendSfnErrorMeta(clientError.message, {
-					kind: isAuthError ? "auth" : classifyError(error),
+					kind: error instanceof AdminAuthError ? "auth" : classifyError(error),
 					requestId: getRequestId(),
 					sfnName: isProd ? undefined : serverFnMeta.name,
 				});

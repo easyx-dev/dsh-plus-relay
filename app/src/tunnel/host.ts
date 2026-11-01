@@ -1,17 +1,10 @@
 /**
- * 路径约定：设备挂载点、设备 ID 解析，以及旧前缀的兼容跳转。
+ * 路径约定：设备挂载点与设备 ID 解析。
  *
- * ## 为什么不再有「relay 自己的前缀」
+ * relay 只保留一个命名空间：
  *
- * 早期实现认为 DSH 必须独占根路径（它的 JS 里有绝对 `/api/*`），于是 relay
- * 退到 `/dsh_relay`。实测表明设备流量全部发生在 `/d/<deviceId>/` 下，DSH 页面
- * 依赖相对 `<base href="./">`，relay 的页面与端点直接挂在根上即可。因此现在的
- * 分工只有一条：
- *
- *   - `/d/<deviceId>[/...]` —— 隧道流量（唯一的保留命名空间）
+ *   - `/d/<deviceId>[/...]` —— 隧道流量
  *   - 其余路径 —— relay 自己的应用（页面、Server Route、插件端点、静态资源）
- *
- * 旧前缀仅作为兼容跳转的来源保留，不再参与分流；再过一个版本即可删除。
  */
 
 /** 去掉 authority 的端口部分（IPv6 字面量：[::1]:3000）。 */
@@ -27,44 +20,6 @@ export function bareAuthority(authority: string): string {
 
 /** 设备挂载点前缀：`/d`。 */
 export const DEVICE_BASE = "/d";
-
-/** 旧版 relay 应用前缀：只用于把存量链接跳回新地址，不再参与分流。 */
-export const LEGACY_ADMIN_BASE = "/dsh_relay";
-
-/** 旧前缀跳转的结果。 */
-export interface LegacyRedirect {
-	/** GET/HEAD 用 301，其余方法用 308（保留方法与请求体）。 */
-	readonly status: 301 | 308;
-	/** 去掉旧前缀后的站内路径（含查询串）。 */
-	readonly location: string;
-}
-
-/**
- * 计算旧前缀（`/dsh_relay/...`）到新地址的跳转。
- *
- * @param url - 原始请求 URL。
- * @param method - 请求方法（决定 301 还是 308）。
- * @returns 跳转信息；不是旧前缀时返回 undefined。
- */
-export function legacyAdminRedirect(
-	url: URL,
-	method: string,
-): LegacyRedirect | undefined {
-	const { pathname } = url;
-	if (
-		pathname !== LEGACY_ADMIN_BASE &&
-		!pathname.startsWith(`${LEGACY_ADMIN_BASE}/`)
-	) {
-		return undefined;
-	}
-	// 旧前缀本身映射到根，其下路径去掉前缀后原样保留。
-	const rest = pathname.slice(LEGACY_ADMIN_BASE.length) || "/";
-	const upper = method.toUpperCase();
-	return {
-		status: upper === "GET" || upper === "HEAD" ? 301 : 308,
-		location: `${rest}${url.search}`,
-	};
-}
 
 /** 设备 ID 的合法形状：URL 安全、不含分隔符。 */
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -113,14 +68,4 @@ export function parseDevicePath(pathname: string): DevicePath | undefined {
 	// 相对资源会解析到上一层。
 	const rest = slash === -1 ? "/" : remainder.slice(slash);
 	return { deviceId, rest, trailingSlash: slash !== -1 };
-}
-
-/**
- * 拼装一台设备的公开挂载前缀。
- *
- * @param deviceId - 设备 ID。
- * @returns 形如 `/d/<id>/` 的路径（**带尾斜杠**）。
- */
-export function deviceMount(deviceId: string): string {
-	return `${DEVICE_BASE}/${deviceId}/`;
 }

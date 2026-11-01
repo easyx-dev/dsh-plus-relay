@@ -4,7 +4,7 @@
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
 import { db } from "#/db/index";
-import { adminRole, adminUser, clientRole } from "#/db/schema";
+import { adminRole, adminUser } from "#/db/schema";
 import {
 	loadConfigCache,
 	upsertConfig,
@@ -105,40 +105,6 @@ export async function initSystem(data: InitData): Promise<{
 		}
 
 		logger.info({ roleId: effectiveRole.id }, "超级管理员角色已创建");
-
-		// 1.1 创建客户端预置角色（幂等）：超级客户端角色 + 普通用户角色
-		const clientRoleSeeds = [
-			{
-				name: "超级用户",
-				slug: "client-super-admin",
-				permissions: ["**"],
-				description: "拥有全部客户端权限的角色",
-			},
-			{
-				name: "普通用户",
-				slug: "normal-user",
-				permissions: [],
-				description: "默认注册用户的角色",
-			},
-		];
-		for (const seed of clientRoleSeeds) {
-			const existing = db
-				.select()
-				.from(clientRole)
-				.where(eq(clientRole.slug, seed.slug))
-				.limit(1)
-				.get();
-			if (existing) continue;
-			db.insert(clientRole)
-				.values({
-					name: seed.name,
-					slug: seed.slug,
-					permissions: seed.permissions,
-					description: seed.description,
-				})
-				.run();
-		}
-		logger.info({ count: clientRoleSeeds.length }, "客户端预置角色已创建");
 
 		// 2. 创建 root 管理员用户
 		const passwordHash = await bcrypt.hash(admin.password, 10);

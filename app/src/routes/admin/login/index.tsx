@@ -44,12 +44,12 @@ function AdminLoginPage() {
 				message.error(result.message || "登录失败");
 				return;
 			}
-			// 回到中间件指定的目的地（如 `/d/<id>/`）；没有则进**隧道设备页**——
+			// 回到中间件指定的目的地（如 `/d/<id>/`）；没有则进**设备页**——
 			// relay 的存在意义就是设备接入，设备页才是它的首页（通用仪表盘是
 			// fsdx 基座留下的，与本部署无关）。
 			// 目的地已由 validateSearch 限定为站内路径，不会成为开放重定向。
 			if (redirectTo !== undefined) window.location.assign(redirectTo);
-			else navigate({ to: "/admin/tunnel" });
+			else navigate({ to: "/admin/devices" });
 		} catch {
 			// callSfn 已统一提示
 		} finally {

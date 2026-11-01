@@ -12,33 +12,17 @@ import { DatabaseSync } from "node:sqlite";
 import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
-import {
-	adminRole,
-	adminUser,
-	captchaCode,
-	clientRole,
-	clientUser,
-} from "#/db/schema";
+import { adminRole, adminUser, captchaCode } from "#/db/schema";
 import { getE2eDbUrl } from "./env";
 
 /** e2e 根管理员邮箱：可经 E2E_ADMIN_EMAIL 覆盖，默认中性域名 */
 const e2eAdminEmail = process.env.E2E_ADMIN_EMAIL ?? "root@example.com";
-
-/** e2e 客户端用户邮箱：可经 E2E_CLIENT_EMAIL 覆盖，默认中性域名 */
-const e2eClientEmail = process.env.E2E_CLIENT_EMAIL ?? "client01@example.com";
 
 /** 根管理员测试账号（globalSetup 种子） */
 export const ROOT_ADMIN = {
 	username: "root",
 	password: "Admin123!",
 	email: e2eAdminEmail,
-};
-
-/** 客户端测试账号（globalSetup 种子） */
-export const CLIENT_USER = {
-	username: "client01",
-	password: "Client123!",
-	email: e2eClientEmail,
 };
 
 let instance: NodeSQLiteDatabase | null = null;
@@ -61,7 +45,7 @@ export async function closePool(): Promise<void> {
 }
 
 /**
- * 种子基础数据：预置角色 + root 管理员 + 客户端测试用户
+ * 种子基础数据：预置角色 + root 管理员
  * 服务启动时 bootstrap 已自动迁移建表并预置配置/字典/翻译，这里只补账号与角色
  *
  * 事务内含 `bcrypt.hash` 这类异步操作，因此用手动 BEGIN/COMMIT
@@ -82,24 +66,6 @@ export async function seedBaseData(): Promise<void> {
 			.returning({ id: adminRole.id })
 			.get();
 
-		// 预置客户端角色（注册时需分配 normal-user）
-		db.insert(clientRole)
-			.values({
-				name: "普通用户",
-				slug: "normal-user",
-				permissions: [],
-				description: "默认注册用户的角色",
-			})
-			.run();
-		db.insert(clientRole)
-			.values({
-				name: "超级用户",
-				slug: "client-super-admin",
-				permissions: ["**"],
-				description: "拥有全部客户端权限的角色",
-			})
-			.run();
-
 		// root 管理员（isRoot 唯一，绑定 super-admin 角色）
 		const adminHash = await bcrypt.hash(ROOT_ADMIN.password, 10);
 		db.insert(adminUser)
@@ -110,19 +76,6 @@ export async function seedBaseData(): Promise<void> {
 				adminRoleIds: [superAdmin.id],
 				isRoot: true,
 				status: "active",
-			})
-			.run();
-
-		// 客户端测试用户（绑定 normal-user 角色）
-		const clientHash = await bcrypt.hash(CLIENT_USER.password, 10);
-		db.insert(clientUser)
-			.values({
-				username: CLIENT_USER.username,
-				email: CLIENT_USER.email,
-				passwordHash: clientHash,
-				clientRoleIds: [],
-				status: "active",
-				emailVerified: true,
 			})
 			.run();
 
@@ -152,28 +105,4 @@ export async function seedCaptcha(
 			expiredAt: new Date(Date.now() + 5 * 60 * 1000),
 		})
 		.run();
-}
-
-/**
- * 直插客户端测试用户（供忘记密码等需要既有账号的场景使用）
- * @returns 用户名
- */
-export async function seedClientUser(
-	username: string,
-	email: string,
-	password: string,
-): Promise<string> {
-	const hash = await bcrypt.hash(password, 10);
-	getDb()
-		.insert(clientUser)
-		.values({
-			username,
-			email,
-			passwordHash: hash,
-			clientRoleIds: [],
-			status: "active",
-			emailVerified: true,
-		})
-		.run();
-	return username;
 }

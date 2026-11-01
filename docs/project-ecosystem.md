@@ -23,7 +23,7 @@ fsdx-web 承担**双重角色**：
 ### 2.1 层次判定
 
 - **基建层**：`@fsdx/lib` 库、认证/RBAC/权限、缓存、埋点、审计、i18n、文件存储、日志、错误处理、部署/CI、UI 基础组件、测试基础设施、文档体系本身、命名面收敛化改造。
-- **业务层**：relay 特有的隧道与设备域（`src/tunnel/`、`services/tunnel/`、`routes/devices`、`routes/bind`）、具体业务表/字段与示例内容。注：dict / files · file-explorer / config / translations / track / operation-logs / 系统监控等均为基建能力；`@easyx/image-toolkit` 仅以服务端根入口用于上传嗅探。
+- **业务层**：relay 特有的隧道与设备域（`src/tunnel/`、`services/device/`、`routes/bind`）、具体业务表/字段与示例内容。注：dict / files · file-explorer / config / translations / track / operation-logs / 系统监控等均为基建能力；`@easyx/image-toolkit` 仅以服务端根入口用于上传嗅探。
 
 ### 2.2 性质判定
 

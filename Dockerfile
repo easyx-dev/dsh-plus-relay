@@ -16,7 +16,7 @@ RUN npm install -g pnpm@12
 COPY pnpm-lock.yaml package.json pnpm-workspace.yaml .npmrc ./
 COPY app/package.json ./app/package.json
 COPY packages/lib/package.json ./packages/lib/package.json
-COPY packages/ui-ssr/package.json ./packages/ui-ssr/package.json
+# ui-ssr（shadcn 那套）已随精简删除，现在只有 lib 与 ui-spa；留着那行会让 build 第一步就失败。
 COPY packages/ui-spa/package.json ./packages/ui-spa/package.json
 
 # pnpm store 走 BuildKit 缓存挂载：不进镜像层，重建时依赖可复用

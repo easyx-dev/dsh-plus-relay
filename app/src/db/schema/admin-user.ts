@@ -25,6 +25,13 @@ export const adminUser = sqliteTable(
 			.notNull(),
 		isRoot: integer("is_root", { mode: "boolean" }).default(false).notNull(),
 		status: text().default("active").notNull(),
+		/**
+		 * 令牌版本：每次改密/重置密码自增。
+		 *
+		 * JWT 是无状态的，7 天内无法逐个作废；把它写进载荷，鉴权时与这里的值比对，
+		 * 「重置密码」才真正等于「踢掉所有已签发的会话」。
+		 */
+		tokenVersion: integer("token_version").default(0).notNull(),
 		lastLoginAt: integer("last_login_at", { mode: "timestamp_ms" }),
 		...timestamps(),
 		...softDelete(),

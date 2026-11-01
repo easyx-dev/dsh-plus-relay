@@ -203,17 +203,9 @@ export function forgetDevice(deviceId: string): void {
 	lastRenewAt.delete(deviceId);
 }
 
-/** 诊断：当前已换取会话的设备数。 */
-export function dshSessionCount(): number {
-	return state().sessions.size;
-}
-
 // ---------------------------------------------------------------------------
 // 内部
 // ---------------------------------------------------------------------------
-
-/** 换取超时（毫秒）。换取只是一次本机 303，正常远快于此。 */
-const EXCHANGE_TIMEOUT_MS = 15_000;
 
 /**
  * 401 后强制重换的冷却窗口（毫秒）。
@@ -275,6 +267,3 @@ export function cookieFrom(
 	}
 	return undefined;
 }
-
-/** 换取超时常量对外暴露，供探针断言。 */
-export { EXCHANGE_TIMEOUT_MS };

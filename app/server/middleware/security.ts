@@ -5,7 +5,7 @@
  *
  * DSH 铸出的浏览器 Cookie **没有 `Secure` 属性**——因为它的 `secure` 参数取自
  * **本地监听器的协议**，而目标机上 DSH 跑在 loopback HTTP 上，与公网侧是否
- * HTTPS 无关（见 dsh-plus/docs/02-验证记录.md V6b）。
+ * HTTPS 无关（见插件仓 dsh-plus-plugin/docs/02-验证记录.md V6b）。
  *
  * 后果：该 Cookie 在**明文 HTTP 下也会被浏览器发送**，而它等价于目标机的
  * 完全控制权。同时 DSH 的 launch token 出现在首访 URL 里（`?token=...`），

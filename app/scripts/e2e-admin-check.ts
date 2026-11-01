@@ -19,18 +19,21 @@
 
 import { readFileSync } from "node:fs";
 import {
-	disconnectTunnel,
-	getTunnelDeviceList,
-	getTunnelPresenceSummary,
-	isDeviceOnline,
-} from "../src/services/tunnel/tunnel-admin.server.ts";
-import {
 	deleteDevice,
 	setDeviceStatus,
 	verifyDeviceKey,
-} from "../src/services/tunnel/tunnel-device.server.ts";
+} from "../src/services/device/device.server.ts";
+import {
+	disconnectTunnel,
+	getDeviceList,
+	getDevicePresenceSummary,
+} from "../src/services/device/device-admin.server.ts";
 import { tunnelRegistry } from "../src/tunnel/registry.ts";
 import { TunnelSession } from "../src/tunnel/session.ts";
+
+/** 注册表是否报告该设备在线（脚本内联，服务层不再单独提供该查询）。 */
+const isDeviceOnline = (id: string): boolean =>
+	tunnelRegistry().findByDevice(id) !== undefined;
 
 const deviceId = process.env.E2E_DEVICE_ID;
 const deviceKey = process.env.E2E_DEVICE_KEY;
@@ -124,7 +127,7 @@ console.log("step2b: 立即断开");
 
 console.log("step2b: 在线概览");
 {
-	const summary = await getTunnelPresenceSummary();
+	const summary = await getDevicePresenceSummary();
 	check(typeof summary.online === "number", "概览返回在线数");
 	check(
 		typeof summary.total === "number" && summary.total >= 1,
@@ -148,7 +151,7 @@ console.log("step2b: 吊销");
 	const revoked = await verifyDeviceKey(deviceKey);
 	check(revoked === undefined, "吊销后密钥不再可用");
 
-	const list = await getTunnelDeviceList({ pageSize: 100 });
+	const list = await getDeviceList({ pageSize: 100 });
 	check(
 		!list.records.some((row) => row.id === deviceId),
 		"吊销后设备不再出现在列表中",
@@ -159,8 +162,10 @@ console.log("step2b: 权限闸门（静态断言）");
 {
 	// Server Function 的 guard 是权限的唯一权威；这里断言每个变更操作都挂了 guard。
 	// 静态检查而非运行时：guard 是否「正确」需要读代码，而「是否存在」可以断言。
+	// 文件名在 tunnel→device 重构中由 -mods/tunnel.functions.ts 改为 -mods/device.functions.ts；
+	// 被断言的事实未变：每个 SFn 都挂 adminPermGuard，并引用 DEVICE_VIEW / DEVICE_MANAGE。
 	const source = readFileSync(
-		"src/routes/admin/_admin/tunnel/-mods/tunnel.functions.ts",
+		"src/routes/admin/_admin/devices/-mods/device.functions.ts",
 		"utf8",
 	);
 
@@ -171,7 +176,7 @@ console.log("step2b: 权限闸门（静态断言）");
 		`${String(guards.length)} 处`,
 	);
 
-	for (const perm of ["TUNNEL_VIEW", "TUNNEL_MANAGE"]) {
+	for (const perm of ["DEVICE_VIEW", "DEVICE_MANAGE"]) {
 		check(source.includes(`ADMIN_PERMISSIONS.${perm}`), `引用了权限码 ${perm}`);
 	}
 
@@ -179,8 +184,8 @@ console.log("step2b: 权限闸门（静态断言）");
 		"src/permissions/admin-permissions.ts",
 		"utf8",
 	);
-	check(permSource.includes('"tunnel:view"'), "tunnel:view 权限码已注册");
-	check(permSource.includes('"tunnel:manage"'), "tunnel:manage 权限码已注册");
+	check(permSource.includes('"device:view"'), "device:view 权限码已注册");
+	check(permSource.includes('"device:manage"'), "device:manage 权限码已注册");
 }
 
 tunnelRegistry().clear();

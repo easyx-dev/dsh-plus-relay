@@ -5,11 +5,9 @@
 
 /** 模块对应 Tag 颜色 */
 export const MODULE_COLORS: Record<string, string> = {
-	news: "blue",
 	admin: "purple",
-	client: "cyan",
 	"admin-role": "orange",
-	"client-role": "volcano",
+	device: "cyan",
 	dict: "green",
 	config: "geekblue",
 	file: "lime",
@@ -42,11 +40,9 @@ export const ACTION_COLORS: Record<string, string> = {
 
 /** 模块中文名映射 */
 export const MODULE_LABELS: Record<string, string> = {
-	news: "新闻",
 	admin: "管理员",
-	client: "客户端用户",
 	"admin-role": "角色",
-	"client-role": "客户端角色",
+	device: "设备",
 	dict: "字典",
 	config: "系统配置",
 	file: "文件",

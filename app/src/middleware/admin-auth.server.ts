@@ -30,6 +30,11 @@ export async function resolveAdminAuthContext(
 	}
 
 	const result = await getAdminUserForAuth(jwtPayload.userId);
+	// 令牌版本必须与本机记录的版本一致：改密/重置密码后版本自增，
+	// 此前签发的 token 即使还没到期也立刻失效（否则「重置密码」踢不掉攻击者）。
+	if (result.success && jwtPayload.v !== result.tokenVersion) {
+		throw new AdminAuthError("登录状态已失效，请重新登录", 401);
+	}
 	if (!result.success) {
 		if (result.reason === "not_found") {
 			throw new AdminAuthError("用户不存在", 401);

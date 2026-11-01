@@ -28,19 +28,19 @@ export const ADMIN_THEME: ThemePreset = {
 	},
 };
 
-/** 前台主题预设：中性灰 */
-export const CLIENT_THEME: ThemePreset = {
-	storageKey: "client-theme",
+/** 公开页主题预设：中性灰 */
+export const PUBLIC_THEME: ThemePreset = {
+	storageKey: "public-theme",
 	light: {
-		dataTheme: "client-neutral-light",
+		dataTheme: "public-neutral-light",
 		isDark: false,
-		// 前台为「文字即主色」的中性风格，主色取中性深色
+		// 公开页为「文字即主色」的中性风格，主色取中性深色
 		antdColorPrimary: "#212121",
 		// 与 ssr.global.css 亮色 --s-surface（--t-neutral-0）同色
 		themeColor: "#ffffff",
 	},
 	dark: {
-		dataTheme: "client-neutral-dark",
+		dataTheme: "public-neutral-dark",
 		isDark: true,
 		antdColorPrimary: "#f5f5f5",
 		// 与 ssr.global.css 暗色 --s-surface 同色

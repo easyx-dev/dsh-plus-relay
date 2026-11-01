@@ -1,9 +1,8 @@
 /**
- * 端到端验证的前置数据准备：创建一个 root 管理员、一个客户端用户，并**走生产路径**
- * 绑定一台设备。
+ * 端到端验证的前置数据准备：创建一个 root 管理员，并**走生产路径**绑定一台设备。
  *
  * 输出 JSON 到 argv 指定的文件，供 shell 脚本读取：
- *   { adminCookie, clientUserId, clientUserToken, deviceId, deviceKey }
+ *   { adminCookie, adminId, deviceId, deviceKey }
  *
  * ## 为什么不再签发注册码
  *
@@ -20,19 +19,17 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { COOKIE_NAMES } from "../src/constants/cookie-names.ts";
 import { db } from "../src/db/index.ts";
-import { adminUser, clientUser } from "../src/db/schema/index.ts";
+import { adminUser } from "../src/db/schema/index.ts";
 import {
 	approveBind,
 	pollBind,
 	startBind,
-} from "../src/services/tunnel/tunnel-bind.server.ts";
+} from "../src/services/device/device-bind.server.ts";
 import { createJwt } from "../src/shared-services/jwt/index.ts";
 import { logger } from "../src/shared-services/logger/index.ts";
 
 const username = process.env.E2E_ADMIN_USER ?? "e2e-admin";
 const password = process.env.E2E_ADMIN_PASS ?? "e2e-password-123";
-const clientUsername = process.env.E2E_CLIENT_USER ?? "e2e-client";
-const clientPassword = process.env.E2E_CLIENT_PASS ?? "e2e-client-password";
 const deviceName = process.env.E2E_DEVICE_NAME ?? "e2e-machine";
 
 const jwtSecret = process.env.JWT_SECRET;
@@ -59,17 +56,24 @@ if (jwtSecret === undefined || jwtSecret === "") {
  * 这样验证在任何库上都能跑，且对正式账号零副作用。
  */
 const [existingRoot] = await db
-	.select({ id: adminUser.id, username: adminUser.username })
+	.select({
+		id: adminUser.id,
+		username: adminUser.username,
+		tokenVersion: adminUser.tokenVersion,
+	})
 	.from(adminUser)
 	.where(eq(adminUser.isRoot, true))
 	.limit(1);
 
 let adminId: string;
 let cookieUsername: string;
+/** 令牌版本必须与该账号当前版本一致，否则签出来的 Cookie 会被鉴权判为旧令牌。 */
+let adminTokenVersion = 0;
 
 if (existingRoot !== undefined) {
 	adminId = existingRoot.id;
 	cookieUsername = existingRoot.username;
+	adminTokenVersion = existingRoot.tokenVersion;
 	logger.info(
 		{ username: existingRoot.username },
 		"复用既有的 root 管理员（不改动其密码）",
@@ -97,67 +101,14 @@ const token = await jwt.signToken({
 	userId: adminId,
 	username: cookieUsername,
 	userType: "admin",
+	v: adminTokenVersion,
 });
 const adminCookie = `${COOKIE_NAMES.ADMIN_TOKEN}=${token}`;
 
-/**
- * 取（或建）验证用的客户端用户。
- *
- * 复用而不是新建：客户端用户表有唯一用户名/邮箱约束，反复建会撞约束；
- * 设备归属只要求「有一个真实账号」，不需要每次都是新账号。
- *
- * 已存在时**重置密码**为验证口令——与 root 不同，这个账号是本脚本自己
- * 用的命名空间（`e2e-client`），不会命中正式用户；若不重置，上一次运行留下的
- * 随机口令会让本次登录失败。
- */
-async function ensureClientUser(): Promise<string> {
-	const [existing] = await db
-		.select({ id: clientUser.id })
-		.from(clientUser)
-		.where(eq(clientUser.username, clientUsername))
-		.limit(1);
-
-	if (existing !== undefined) {
-		await db
-			.update(clientUser)
-			.set({
-				passwordHash: await bcrypt.hash(clientPassword, 10),
-				status: "active",
-				deletedAt: null,
-			})
-			.where(eq(clientUser.id, existing.id));
-		return existing.id;
-	}
-
-	const [created] = await db
-		.insert(clientUser)
-		.values({
-			username: clientUsername,
-			email: `${clientUsername}@example.invalid`,
-			passwordHash: await bcrypt.hash(clientPassword, 10),
-			clientRoleIds: [],
-			status: "active",
-			emailVerified: true,
-		})
-		.returning({ id: clientUser.id });
-	if (created === undefined) throw new Error("创建客户端用户失败");
-	return created.id;
-}
-
-const clientUserId = await ensureClientUser();
-
-// 直接签一份客户端 JWT（与登录接口同一套 jwt 实例与载荷）。
-// 不走 `clientLogin`：它会连带加载 captcha 模块，而后者读 `import.meta.env.DEV`，
-// 在纯 tsx 环境下不存在。探针要的只是「一个已登录的客户端用户」这个身份。
-const clientUserToken = await jwt.signToken({
-	userId: clientUserId,
-	username: clientUsername,
-	userType: "client",
-});
-
-// 走生产路径绑一台设备：插件申请码 → 用户批准 → 插件领取密钥。
+// 走生产路径绑一台设备：插件申请码 → 管理员批准 → 插件领取密钥。
+// 单人部署下设备归属人就是 root 管理员，不需要额外的客户端账号。
 const started = await startBind({ deviceName, platform: process.platform });
-const approved = await approveBind(started.code, clientUserId);
+const approved = await approveBind(started.code, adminId);
 if (!approved) throw new Error("批准设备绑定失败");
 const claimed = await pollBind(started.code);
 if (claimed.state !== "approved") {
@@ -175,9 +126,6 @@ writeFileSync(
 	JSON.stringify({
 		adminCookie,
 		adminId,
-		clientUserId,
-		clientUserToken,
-		clientUsername,
 		deviceId: claimed.deviceId,
 		deviceKey: claimed.deviceKey,
 	}),

@@ -10,9 +10,13 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
-import { startBind } from "#/services/tunnel/tunnel-bind.server";
+import { startBind } from "#/services/device/device-bind.server";
 import { logger } from "#/shared-services/logger";
 import { apiJson } from "#/utils/api-json";
+import {
+	consumeBindRateLimit,
+	rateLimitedResponse,
+} from "#/utils/bind-rate-limit";
 
 /** 请求体形状。 */
 interface StartBody {
@@ -25,6 +29,11 @@ export const Route = createFileRoute("/api/tunnel/bind/start")({
 	server: {
 		handlers: {
 			POST: async ({ request }) => {
+				// 公开端点：先限流再解析与写库，避免被无限调用放大成写路径。
+				const limited = consumeBindRateLimit("start");
+				if (limited !== undefined)
+					return rateLimitedResponse(limited.retryAfterMs);
+
 				let body: StartBody;
 				try {
 					body = (await request.json()) as StartBody;

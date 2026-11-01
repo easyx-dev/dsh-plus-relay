@@ -20,6 +20,7 @@ describe("createJwt", () => {
 		userId: "u-1",
 		username: "admin",
 		userType: "admin",
+		v: 0,
 	} as const;
 
 	beforeEach(() => vi.clearAllMocks());

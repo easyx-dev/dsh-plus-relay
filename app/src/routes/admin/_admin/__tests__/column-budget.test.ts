@@ -12,13 +12,11 @@ import {
 	TABLE_BUDGET,
 } from "#/components/admin/table-budget";
 import { adminRoleColumns } from "#/routes/admin/_admin/admin-roles/-mods/adminRoleColumns";
-import { clientRoleColumns } from "#/routes/admin/_admin/client-roles/-mods/clientRoleColumns";
 import { configColumns } from "#/routes/admin/_admin/config/-mods/configColumns";
 import { dictItemColumns } from "#/routes/admin/_admin/dicts/-mods/dictColumns";
 import { fileExplorerColumns } from "#/routes/admin/_admin/file-explorer/-mods/fileExplorerColumns";
 import { createFilesColumns } from "#/routes/admin/_admin/files/-mods/filesColumns";
 import { adminUserColumns } from "#/routes/admin/_admin/users/admins/-mods/adminUserColumns";
-import { clientUserColumns } from "#/routes/admin/_admin/users/clients/-mods/clientUserColumns";
 
 /**
  * 列工厂选项桩：任意层级属性都返回新的可调用桩
@@ -44,19 +42,9 @@ const CASES: {
 		create: () => adminUserColumns(stubOptions()),
 	},
 	{
-		name: "客户端用户",
-		budget: TABLE_BUDGET.full,
-		create: () => clientUserColumns(stubOptions()),
-	},
-	{
 		name: "管理端角色",
 		budget: TABLE_BUDGET.full,
 		create: () => adminRoleColumns(stubOptions()),
-	},
-	{
-		name: "客户端角色",
-		budget: TABLE_BUDGET.full,
-		create: () => clientRoleColumns(stubOptions()),
 	},
 	{
 		name: "文件管理",

@@ -16,23 +16,16 @@ const appVersion = (
 
 const config = defineConfig({
 	resolve: { tsconfigPaths: true },
-	// 资源与路由都在根：relay 自己占根，设备流量只占 `/d/<id>`。
-	//
-	// 历史教训：曾把 base 设成 `/dsh_relay/`，而 Nitro 只在根提供静态资源，
-	// 导致生产构建下管理页资源全 404（白屏）。现在没有前缀，base 必须保持 `/`。
+	// 资源与路由都在根：relay 自己占根，设备流量只占 `/d/<id>`，因此 base 恒为 `/`。
 	base: "/",
 	server: {
 		// Vite dev 默认只允许 localhost 访问，其它 Host 一律 403：
 		//   Blocked request. This host ("...") is not allowed.
-		// 内网穿透/反向代理会让请求带着**公开域名**到达（Host: dsh.frp.ali.ajax.red），
-		// 因此必须显式放行，否则隧道还没连上就被 Vite 挡在门外。
-		//
-		// 允许的来源（逗号分隔，也可用 RELAY_DEV_ALLOWED_HOSTS 覆盖）：
-		//   - 生产/测试域名
-		//   - 本机回环（本地直接访问）
+		// 内网穿透/反向代理会让请求带着公开域名到达，需要用
+		// RELAY_DEV_ALLOWED_HOSTS（逗号分隔）显式放行；默认只放开本机回环。
 		allowedHosts: (
 			process.env.RELAY_DEV_ALLOWED_HOSTS ??
-			"dsh.frp.ali.ajax.red,.localhost,localhost,127.0.0.1,[::1]"
+			".localhost,localhost,127.0.0.1,[::1]"
 		)
 			.split(",")
 			.map((h) => h.trim())

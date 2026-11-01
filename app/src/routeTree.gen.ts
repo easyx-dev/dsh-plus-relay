@@ -15,18 +15,14 @@ import { Route as HealthRouteImport } from './routes/health'
 import { Route as AdminAdminRouteImport } from './routes/admin/_admin'
 import { Route as ApiMetricsRouteImport } from './routes/api/metrics'
 import { Route as BindIndexRouteImport } from './routes/bind/index'
-import { Route as DevicesIndexRouteImport } from './routes/devices/index'
-import { Route as ForgotPasswordIndexRouteImport } from './routes/forgot-password/index'
-import { Route as LoginIndexRouteImport } from './routes/login/index'
-import { Route as RegisterIndexRouteImport } from './routes/register/index'
 import { Route as AdminAdminIndexRouteImport } from './routes/admin/_admin/index'
 import { Route as AdminForgotPasswordIndexRouteImport } from './routes/admin/forgot-password/index'
 import { Route as AdminInitIndexRouteImport } from './routes/admin/init/index'
 import { Route as AdminLoginIndexRouteImport } from './routes/admin/login/index'
 import { Route as FileRIdRouteImport } from './routes/file/r.$id'
 import { Route as AdminAdminAdminRolesIndexRouteImport } from './routes/admin/_admin/admin-roles/index'
-import { Route as AdminAdminClientRolesIndexRouteImport } from './routes/admin/_admin/client-roles/index'
 import { Route as AdminAdminConfigIndexRouteImport } from './routes/admin/_admin/config/index'
+import { Route as AdminAdminDevicesIndexRouteImport } from './routes/admin/_admin/devices/index'
 import { Route as AdminAdminDictsIndexRouteImport } from './routes/admin/_admin/dicts/index'
 import { Route as AdminAdminFileExplorerIndexRouteImport } from './routes/admin/_admin/file-explorer/index'
 import { Route as AdminAdminFilesIndexRouteImport } from './routes/admin/_admin/files/index'
@@ -37,7 +33,6 @@ import { Route as AdminAdminOperationLogsAnalyticsRouteImport } from './routes/a
 import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_admin/system/monitor'
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsUiRouteImport } from './routes/admin/_admin/translations/ui'
-import { Route as AdminAdminTunnelIndexRouteImport } from './routes/admin/_admin/tunnel/index'
 import { Route as ApiTunnelBindPollRouteImport } from './routes/api/tunnel/bind/poll'
 import { Route as ApiTunnelBindStartRouteImport } from './routes/api/tunnel/bind/start'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './routes/admin/_admin/file-explorer/download.$'
@@ -46,7 +41,6 @@ import { Route as AdminAdminTrackAnalyticsIndexRouteImport } from './routes/admi
 import { Route as AdminAdminTrackEventMetaIndexRouteImport } from './routes/admin/_admin/track/event-meta/index'
 import { Route as AdminAdminTrackPropertyMetaIndexRouteImport } from './routes/admin/_admin/track/property-meta/index'
 import { Route as AdminAdminUsersAdminsIndexRouteImport } from './routes/admin/_admin/users/admins/index'
-import { Route as AdminAdminUsersClientsIndexRouteImport } from './routes/admin/_admin/users/clients/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,26 +69,6 @@ const ApiMetricsRoute = ApiMetricsRouteImport.update({
 const BindIndexRoute = BindIndexRouteImport.update({
   id: '/bind/',
   path: '/bind/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DevicesIndexRoute = DevicesIndexRouteImport.update({
-  id: '/devices/',
-  path: '/devices/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordIndexRoute = ForgotPasswordIndexRouteImport.update({
-  id: '/forgot-password/',
-  path: '/forgot-password/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginIndexRoute = LoginIndexRouteImport.update({
-  id: '/login/',
-  path: '/login/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RegisterIndexRoute = RegisterIndexRouteImport.update({
-  id: '/register/',
-  path: '/register/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminIndexRoute = AdminAdminIndexRouteImport.update({
@@ -129,15 +103,14 @@ const AdminAdminAdminRolesIndexRoute =
     path: '/admin-roles/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
-const AdminAdminClientRolesIndexRoute =
-  AdminAdminClientRolesIndexRouteImport.update({
-    id: '/client-roles/',
-    path: '/client-roles/',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
 const AdminAdminConfigIndexRoute = AdminAdminConfigIndexRouteImport.update({
   id: '/config/',
   path: '/config/',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminDevicesIndexRoute = AdminAdminDevicesIndexRouteImport.update({
+  id: '/devices/',
+  path: '/devices/',
   getParentRoute: () => AdminAdminRoute,
 } as any)
 const AdminAdminDictsIndexRoute = AdminAdminDictsIndexRouteImport.update({
@@ -194,11 +167,6 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
-const AdminAdminTunnelIndexRoute = AdminAdminTunnelIndexRouteImport.update({
-  id: '/tunnel/',
-  path: '/tunnel/',
-  getParentRoute: () => AdminAdminRoute,
-} as any)
 const ApiTunnelBindPollRoute = ApiTunnelBindPollRouteImport.update({
   id: '/api/tunnel/bind/poll',
   path: '/api/tunnel/bind/poll',
@@ -245,12 +213,6 @@ const AdminAdminUsersAdminsIndexRoute =
     path: '/users/admins/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
-const AdminAdminUsersClientsIndexRoute =
-  AdminAdminUsersClientsIndexRouteImport.update({
-    id: '/users/clients/',
-    path: '/users/clients/',
-    getParentRoute: () => AdminAdminRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -258,10 +220,6 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/api/metrics': typeof ApiMetricsRoute
   '/bind/': typeof BindIndexRoute
-  '/devices/': typeof DevicesIndexRoute
-  '/forgot-password/': typeof ForgotPasswordIndexRoute
-  '/login/': typeof LoginIndexRoute
-  '/register/': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
@@ -275,21 +233,19 @@ export interface FileRoutesByFullPath {
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/config/': typeof AdminAdminConfigIndexRoute
+  '/admin/devices/': typeof AdminAdminDevicesIndexRoute
   '/admin/dicts/': typeof AdminAdminDictsIndexRoute
   '/admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/logs/': typeof AdminAdminLogsIndexRoute
   '/admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
-  '/admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/users/admins/': typeof AdminAdminUsersAdminsIndexRoute
-  '/admin/users/clients/': typeof AdminAdminUsersClientsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -297,10 +253,6 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/api/metrics': typeof ApiMetricsRoute
   '/bind': typeof BindIndexRoute
-  '/devices': typeof DevicesIndexRoute
-  '/forgot-password': typeof ForgotPasswordIndexRoute
-  '/login': typeof LoginIndexRoute
-  '/register': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/forgot-password': typeof AdminForgotPasswordIndexRoute
   '/admin/init': typeof AdminInitIndexRoute
@@ -313,21 +265,19 @@ export interface FileRoutesByTo {
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/client-roles': typeof AdminAdminClientRolesIndexRoute
   '/admin/config': typeof AdminAdminConfigIndexRoute
+  '/admin/devices': typeof AdminAdminDevicesIndexRoute
   '/admin/dicts': typeof AdminAdminDictsIndexRoute
   '/admin/file-explorer': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files': typeof AdminAdminFilesIndexRoute
   '/admin/logs': typeof AdminAdminLogsIndexRoute
   '/admin/operation-logs': typeof AdminAdminOperationLogsIndexRoute
-  '/admin/tunnel': typeof AdminAdminTunnelIndexRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/track/analytics': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/users/admins': typeof AdminAdminUsersAdminsIndexRoute
-  '/admin/users/clients': typeof AdminAdminUsersClientsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -337,10 +287,6 @@ export interface FileRoutesById {
   '/admin/_admin': typeof AdminAdminRouteWithChildren
   '/api/metrics': typeof ApiMetricsRoute
   '/bind/': typeof BindIndexRoute
-  '/devices/': typeof DevicesIndexRoute
-  '/forgot-password/': typeof ForgotPasswordIndexRoute
-  '/login/': typeof LoginIndexRoute
-  '/register/': typeof RegisterIndexRoute
   '/file/r/$id': typeof FileRIdRoute
   '/admin/_admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
@@ -354,21 +300,19 @@ export interface FileRoutesById {
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
-  '/admin/_admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/_admin/config/': typeof AdminAdminConfigIndexRoute
+  '/admin/_admin/devices/': typeof AdminAdminDevicesIndexRoute
   '/admin/_admin/dicts/': typeof AdminAdminDictsIndexRoute
   '/admin/_admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/_admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/_admin/logs/': typeof AdminAdminLogsIndexRoute
   '/admin/_admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
-  '/admin/_admin/tunnel/': typeof AdminAdminTunnelIndexRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/_admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
   '/admin/_admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/_admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/_admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/_admin/users/admins/': typeof AdminAdminUsersAdminsIndexRoute
-  '/admin/_admin/users/clients/': typeof AdminAdminUsersClientsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -378,10 +322,6 @@ export interface FileRouteTypes {
     | '/health'
     | '/api/metrics'
     | '/bind/'
-    | '/devices/'
-    | '/forgot-password/'
-    | '/login/'
-    | '/register/'
     | '/file/r/$id'
     | '/admin/'
     | '/admin/forgot-password/'
@@ -395,21 +335,19 @@ export interface FileRouteTypes {
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
     | '/admin/admin-roles/'
-    | '/admin/client-roles/'
     | '/admin/config/'
+    | '/admin/devices/'
     | '/admin/dicts/'
     | '/admin/file-explorer/'
     | '/admin/files/'
     | '/admin/logs/'
     | '/admin/operation-logs/'
-    | '/admin/tunnel/'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
     | '/admin/track/analytics/'
     | '/admin/track/event-meta/'
     | '/admin/track/property-meta/'
     | '/admin/users/admins/'
-    | '/admin/users/clients/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -417,10 +355,6 @@ export interface FileRouteTypes {
     | '/health'
     | '/api/metrics'
     | '/bind'
-    | '/devices'
-    | '/forgot-password'
-    | '/login'
-    | '/register'
     | '/file/r/$id'
     | '/admin/forgot-password'
     | '/admin/init'
@@ -433,21 +367,19 @@ export interface FileRouteTypes {
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
     | '/admin/admin-roles'
-    | '/admin/client-roles'
     | '/admin/config'
+    | '/admin/devices'
     | '/admin/dicts'
     | '/admin/file-explorer'
     | '/admin/files'
     | '/admin/logs'
     | '/admin/operation-logs'
-    | '/admin/tunnel'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
     | '/admin/track/analytics'
     | '/admin/track/event-meta'
     | '/admin/track/property-meta'
     | '/admin/users/admins'
-    | '/admin/users/clients'
   id:
     | '__root__'
     | '/'
@@ -456,10 +388,6 @@ export interface FileRouteTypes {
     | '/admin/_admin'
     | '/api/metrics'
     | '/bind/'
-    | '/devices/'
-    | '/forgot-password/'
-    | '/login/'
-    | '/register/'
     | '/file/r/$id'
     | '/admin/_admin/'
     | '/admin/forgot-password/'
@@ -473,21 +401,19 @@ export interface FileRouteTypes {
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
     | '/admin/_admin/admin-roles/'
-    | '/admin/_admin/client-roles/'
     | '/admin/_admin/config/'
+    | '/admin/_admin/devices/'
     | '/admin/_admin/dicts/'
     | '/admin/_admin/file-explorer/'
     | '/admin/_admin/files/'
     | '/admin/_admin/logs/'
     | '/admin/_admin/operation-logs/'
-    | '/admin/_admin/tunnel/'
     | '/admin/_admin/file-explorer/download/$'
     | '/admin/_admin/logs/download/$id'
     | '/admin/_admin/track/analytics/'
     | '/admin/_admin/track/event-meta/'
     | '/admin/_admin/track/property-meta/'
     | '/admin/_admin/users/admins/'
-    | '/admin/_admin/users/clients/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -496,10 +422,6 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
   BindIndexRoute: typeof BindIndexRoute
-  DevicesIndexRoute: typeof DevicesIndexRoute
-  ForgotPasswordIndexRoute: typeof ForgotPasswordIndexRoute
-  LoginIndexRoute: typeof LoginIndexRoute
-  RegisterIndexRoute: typeof RegisterIndexRoute
   FileRIdRoute: typeof FileRIdRoute
   ApiTunnelBindPollRoute: typeof ApiTunnelBindPollRoute
   ApiTunnelBindStartRoute: typeof ApiTunnelBindStartRoute
@@ -549,34 +471,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BindIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/devices/': {
-      id: '/devices/'
-      path: '/devices'
-      fullPath: '/devices/'
-      preLoaderRoute: typeof DevicesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password/': {
-      id: '/forgot-password/'
-      path: '/forgot-password'
-      fullPath: '/forgot-password/'
-      preLoaderRoute: typeof ForgotPasswordIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login/': {
-      id: '/login/'
-      path: '/login'
-      fullPath: '/login/'
-      preLoaderRoute: typeof LoginIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/register/': {
-      id: '/register/'
-      path: '/register'
-      fullPath: '/register/'
-      preLoaderRoute: typeof RegisterIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/_admin/': {
       id: '/admin/_admin/'
       path: '/'
@@ -619,18 +513,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminAdminRolesIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/client-roles/': {
-      id: '/admin/_admin/client-roles/'
-      path: '/client-roles'
-      fullPath: '/admin/client-roles/'
-      preLoaderRoute: typeof AdminAdminClientRolesIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
     '/admin/_admin/config/': {
       id: '/admin/_admin/config/'
       path: '/config'
       fullPath: '/admin/config/'
       preLoaderRoute: typeof AdminAdminConfigIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/devices/': {
+      id: '/admin/_admin/devices/'
+      path: '/devices'
+      fullPath: '/admin/devices/'
+      preLoaderRoute: typeof AdminAdminDevicesIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/dicts/': {
@@ -703,13 +597,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/tunnel/': {
-      id: '/admin/_admin/tunnel/'
-      path: '/tunnel'
-      fullPath: '/admin/tunnel/'
-      preLoaderRoute: typeof AdminAdminTunnelIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
     '/api/tunnel/bind/poll': {
       id: '/api/tunnel/bind/poll'
       path: '/api/tunnel/bind/poll'
@@ -766,13 +653,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminUsersAdminsIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
-    '/admin/_admin/users/clients/': {
-      id: '/admin/_admin/users/clients/'
-      path: '/users/clients'
-      fullPath: '/admin/users/clients/'
-      preLoaderRoute: typeof AdminAdminUsersClientsIndexRouteImport
-      parentRoute: typeof AdminAdminRoute
-    }
   }
 }
 
@@ -784,21 +664,19 @@ interface AdminAdminRouteChildren {
   AdminAdminTrackQueryRoute: typeof AdminAdminTrackQueryRoute
   AdminAdminTranslationsUiRoute: typeof AdminAdminTranslationsUiRoute
   AdminAdminAdminRolesIndexRoute: typeof AdminAdminAdminRolesIndexRoute
-  AdminAdminClientRolesIndexRoute: typeof AdminAdminClientRolesIndexRoute
   AdminAdminConfigIndexRoute: typeof AdminAdminConfigIndexRoute
+  AdminAdminDevicesIndexRoute: typeof AdminAdminDevicesIndexRoute
   AdminAdminDictsIndexRoute: typeof AdminAdminDictsIndexRoute
   AdminAdminFileExplorerIndexRoute: typeof AdminAdminFileExplorerIndexRoute
   AdminAdminFilesIndexRoute: typeof AdminAdminFilesIndexRoute
   AdminAdminLogsIndexRoute: typeof AdminAdminLogsIndexRoute
   AdminAdminOperationLogsIndexRoute: typeof AdminAdminOperationLogsIndexRoute
-  AdminAdminTunnelIndexRoute: typeof AdminAdminTunnelIndexRoute
   AdminAdminFileExplorerDownloadSplatRoute: typeof AdminAdminFileExplorerDownloadSplatRoute
   AdminAdminLogsDownloadIdRoute: typeof AdminAdminLogsDownloadIdRoute
   AdminAdminTrackAnalyticsIndexRoute: typeof AdminAdminTrackAnalyticsIndexRoute
   AdminAdminTrackEventMetaIndexRoute: typeof AdminAdminTrackEventMetaIndexRoute
   AdminAdminTrackPropertyMetaIndexRoute: typeof AdminAdminTrackPropertyMetaIndexRoute
   AdminAdminUsersAdminsIndexRoute: typeof AdminAdminUsersAdminsIndexRoute
-  AdminAdminUsersClientsIndexRoute: typeof AdminAdminUsersClientsIndexRoute
 }
 
 const AdminAdminRouteChildren: AdminAdminRouteChildren = {
@@ -809,14 +687,13 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminTrackQueryRoute: AdminAdminTrackQueryRoute,
   AdminAdminTranslationsUiRoute: AdminAdminTranslationsUiRoute,
   AdminAdminAdminRolesIndexRoute: AdminAdminAdminRolesIndexRoute,
-  AdminAdminClientRolesIndexRoute: AdminAdminClientRolesIndexRoute,
   AdminAdminConfigIndexRoute: AdminAdminConfigIndexRoute,
+  AdminAdminDevicesIndexRoute: AdminAdminDevicesIndexRoute,
   AdminAdminDictsIndexRoute: AdminAdminDictsIndexRoute,
   AdminAdminFileExplorerIndexRoute: AdminAdminFileExplorerIndexRoute,
   AdminAdminFilesIndexRoute: AdminAdminFilesIndexRoute,
   AdminAdminLogsIndexRoute: AdminAdminLogsIndexRoute,
   AdminAdminOperationLogsIndexRoute: AdminAdminOperationLogsIndexRoute,
-  AdminAdminTunnelIndexRoute: AdminAdminTunnelIndexRoute,
   AdminAdminFileExplorerDownloadSplatRoute:
     AdminAdminFileExplorerDownloadSplatRoute,
   AdminAdminLogsDownloadIdRoute: AdminAdminLogsDownloadIdRoute,
@@ -824,7 +701,6 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminTrackEventMetaIndexRoute: AdminAdminTrackEventMetaIndexRoute,
   AdminAdminTrackPropertyMetaIndexRoute: AdminAdminTrackPropertyMetaIndexRoute,
   AdminAdminUsersAdminsIndexRoute: AdminAdminUsersAdminsIndexRoute,
-  AdminAdminUsersClientsIndexRoute: AdminAdminUsersClientsIndexRoute,
 }
 
 const AdminAdminRouteWithChildren = AdminAdminRoute._addFileChildren(
@@ -853,10 +729,6 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   ApiMetricsRoute: ApiMetricsRoute,
   BindIndexRoute: BindIndexRoute,
-  DevicesIndexRoute: DevicesIndexRoute,
-  ForgotPasswordIndexRoute: ForgotPasswordIndexRoute,
-  LoginIndexRoute: LoginIndexRoute,
-  RegisterIndexRoute: RegisterIndexRoute,
   FileRIdRoute: FileRIdRoute,
   ApiTunnelBindPollRoute: ApiTunnelBindPollRoute,
   ApiTunnelBindStartRoute: ApiTunnelBindStartRoute,

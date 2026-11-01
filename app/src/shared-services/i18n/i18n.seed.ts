@@ -76,10 +76,11 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "登录后授权", value: "Authorize after sign-in" },
 	{
 		locale: "en",
-		key: "浏览器先过 relay 认证，再凭一次性票据换取设备访问凭据。",
+		key: "浏览器先过 relay 认证，登录管理端后即可访问该设备。",
 		value:
-			"The browser authenticates with the relay first, then exchanges a one-time ticket for device-scoped access.",
+			"The browser authenticates with the relay; signing in to the admin console is all it takes to reach a device.",
 	},
+	{ locale: "en", key: "进入管理后台", value: "Open admin console" },
 
 	// auth
 	{ locale: "en", key: "用户登录", value: "User Login" },

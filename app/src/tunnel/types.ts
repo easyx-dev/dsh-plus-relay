@@ -57,8 +57,34 @@ export interface SocketStreamRecord {
 	end?: (reason: string) => void;
 }
 
-/** 一条逻辑流：普通 HTTP 或已升级的套接字。 */
-export type StreamRecord = HttpStreamRecord | SocketStreamRecord;
+/** 一条流式 HTTP 响应：收到 `res` 帧后把后续数据帧直接推给消费者。 */
+export interface StreamingStreamRecord {
+	readonly kind: "stream";
+	readonly id: number;
+	/** 响应状态码（收到 `res` 帧后填充）。 */
+	status: number;
+	/** 响应头（收到 `res` 帧后填充）。 */
+	headers: Record<string, string>;
+	/** 是否已终结。 */
+	settled: boolean;
+	/** 创建时刻，用于超时清理。 */
+	readonly createdAt: number;
+	/** 数据帧的出口。 */
+	readonly controller: ReadableStreamDefaultController<Uint8Array>;
+	/** 响应头解析完成时结算。 */
+	readonly resolveHeaders: (
+		status: number,
+		headers: Record<string, string>,
+	) => void;
+	/** 响应头解析失败时结算。 */
+	readonly rejectHeaders: (error: Error) => void;
+}
+
+/** 一条逻辑流：普通 HTTP、流式 HTTP 或已升级的套接字。 */
+export type StreamRecord =
+	| HttpStreamRecord
+	| SocketStreamRecord
+	| StreamingStreamRecord;
 
 /** 一条 HTTP 流聚合出的响应。 */
 export interface HttpResponse {

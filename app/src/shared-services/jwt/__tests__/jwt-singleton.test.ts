@@ -23,6 +23,7 @@ describe("jwt.signToken / jwt.verifyToken", () => {
 			userId: "user-1",
 			username: "test-admin",
 			userType: "admin" as const,
+			v: 0,
 		};
 		const token = await jwt.signToken(payload);
 		expect(typeof token).toBe("string");
@@ -40,6 +41,7 @@ describe("jwt.signToken / jwt.verifyToken", () => {
 			userId: "user-2",
 			username: "test-client",
 			userType: "client" as const,
+			v: 0,
 		};
 		const token = await jwt.signToken(payload);
 		const verified = await jwt.verifyToken(token);
@@ -61,6 +63,7 @@ describe("jwt.signToken / jwt.verifyToken", () => {
 			userId: "user-1",
 			username: "test",
 			userType: "admin" as const,
+			v: 0,
 		});
 		const parts = token.split(".");
 		parts[1] = "tamperedPayload";
@@ -73,6 +76,5 @@ describe("jwt.signToken / jwt.verifyToken", () => {
 describe("COOKIE_NAMES", () => {
 	it("使用模板中性默认名（更名时在此集中修改）", () => {
 		expect(COOKIE_NAMES.ADMIN_TOKEN).toBe("admin_token");
-		expect(COOKIE_NAMES.CLIENT_TOKEN).toBe("client_token");
 	});
 });

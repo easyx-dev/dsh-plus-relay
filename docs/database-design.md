@@ -5,6 +5,14 @@
 > 引用关系：← 被 architecture-overview 引用、README「文档」索引、AGENTS「数据库」章节链接；→ 引用数据表代码单一事实来源
 > 更新触发：数据表 / 列定义 / 约束 / 预置数据变更时
 
+> ⚠️ **部分作废（2026-10-31，2026-11-01 更新）**：本文档仍按旧模型描述，**正文不保证与代码一致**。已知过期点：
+>
+> - **双身份已删除**：客户端用户体系（`client_user` / `client_role`）、客户端登录/门户与设备票据/凭据均已移除；单人部署下只剩管理端账号，隧道访问沿用 `admin_token` cookie。
+> - **数据库已改为 SQLite 单文件**：`node:sqlite`（Node 内置）+ Drizzle，落到 `app/data/data.db`（`DATABASE_URL` 可覆盖）；不再是 PostgreSQL，本文的 `jsonb` / `uuid` / `timestamptz` 等类型描述已过期。
+> - **表清单以 `app/src/db/schema/` 为准**：本文旧清单仍含已删表，且未覆盖 `tunnel_device` / `tunnel_bind_code`；请直接读 `app/src/db/schema/index.ts`。
+>
+> 当前事实以根仓库 [`docs/02`](../../docs/02-代码现状核对.md)、[`AGENTS.md`](../AGENTS.md) 与代码为准；本文只作历史参考。
+
 ## 表总览
 
 > 完整清单与数量以 `src/db/schema/index.ts` 为准，本文件仅说明分组与设计意图。

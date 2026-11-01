@@ -26,7 +26,6 @@ import {
 	dashboardRiskOpsCache,
 	dashboardTrafficCache,
 } from "./dashboard.cache";
-import { getClientUserTotal } from "./dashboard.server";
 import {
 	DASHBOARD_RESOURCE_METRICS,
 	type DashboardOverview,
@@ -173,18 +172,15 @@ export async function getDashboardOverview(params: {
 }): Promise<DashboardOverview> {
 	const { range, canViewTraffic, canViewSystem, canViewLogs } = params;
 
-	const [clientUserTotal, traffic, system, storage, riskOps, resourceTrend] =
-		await Promise.all([
-			getClientUserTotal(),
-			canViewTraffic ? getDashboardTraffic(range) : Promise.resolve(null),
-			canViewSystem ? getSystemOverview() : Promise.resolve(null),
-			canViewSystem ? getStorageUsage() : Promise.resolve(null),
-			canViewLogs ? getDashboardRiskOps(range) : Promise.resolve(null),
-			canViewSystem ? getDashboardResourceTrend(range) : Promise.resolve(null),
-		]);
+	const [traffic, system, storage, riskOps, resourceTrend] = await Promise.all([
+		canViewTraffic ? getDashboardTraffic(range) : Promise.resolve(null),
+		canViewSystem ? getSystemOverview() : Promise.resolve(null),
+		canViewSystem ? getStorageUsage() : Promise.resolve(null),
+		canViewLogs ? getDashboardRiskOps(range) : Promise.resolve(null),
+		canViewSystem ? getDashboardResourceTrend(range) : Promise.resolve(null),
+	]);
 
 	return {
-		clientUserTotal,
 		traffic,
 		system,
 		storage,

@@ -7,7 +7,6 @@ import dayjs from "dayjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
-	mockGetClientUserTotal,
 	mockGetTrackAnalytics,
 	mockGetSystemOverview,
 	mockGetStorageUsage,
@@ -15,7 +14,6 @@ const {
 	mockGetOperationLogAnalytics,
 	mockGetOperationActionCounts,
 } = vi.hoisted(() => ({
-	mockGetClientUserTotal: vi.fn(),
 	mockGetTrackAnalytics: vi.fn(),
 	mockGetSystemOverview: vi.fn(),
 	mockGetStorageUsage: vi.fn(),
@@ -24,9 +22,6 @@ const {
 	mockGetOperationActionCounts: vi.fn(),
 }));
 
-vi.mock("#/services/dashboard/dashboard.server", () => ({
-	getClientUserTotal: mockGetClientUserTotal,
-}));
 vi.mock("#/services/track/track.analytics", () => ({
 	getTrackAnalytics: mockGetTrackAnalytics,
 }));
@@ -52,7 +47,6 @@ import {
 } from "#/services/dashboard/dashboard.overview.server";
 
 /** 固定客户端用户总数 */
-const CLIENT_USER_TOTAL = 20;
 
 /** 构造埋点分析返回值 */
 function trackResult(overrides: Record<string, unknown> = {}) {
@@ -121,7 +115,6 @@ describe("getDashboardOverview", () => {
 		dashboardTrafficCache.clear();
 		dashboardResourceTrendCache.clear();
 		dashboardRiskOpsCache.clear();
-		mockGetClientUserTotal.mockResolvedValue(CLIENT_USER_TOTAL);
 		mockGetTrackAnalytics.mockResolvedValue(trackResult());
 		mockGetSystemOverview.mockResolvedValue({});
 		mockGetStorageUsage.mockResolvedValue({});
@@ -145,7 +138,6 @@ describe("getDashboardOverview", () => {
 			canViewLogs: true,
 		});
 
-		expect(result.clientUserTotal).toBe(CLIENT_USER_TOTAL);
 		expect(result.traffic?.pageViews).toBe(100);
 		expect(result.traffic?.uniqueVisitors).toBe(40);
 		expect(result.traffic?.pagesPerVisitor).toBe(2.5);

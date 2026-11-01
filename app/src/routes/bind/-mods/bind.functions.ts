@@ -1,17 +1,17 @@
 /**
- * 设备绑定的客户端侧 Server Functions。
+ * 设备绑定的 Server Functions。
  *
- * 面向**已登录的客户端用户**：查看待授权的设备码、批准它。
- * 批准后设备归该用户所有，可在「我的设备」里看到并访问。
+ * 面向**已登录的管理员**：查看待授权的设备码、批准它。
+ * 单人部署下管理端账号就是设备归属人，批准后可在管理端设备列表里访问。
  *
- * 这里的两个 SFn 都挂 `clientAuthGuard`，因此 `userId` 来自已验证的登录态，
+ * 批准 SFn 挂 `adminAuthGuard`，因此操作者身份来自已验证的登录态，
  * 不接受调用方传入——设备归属因此无法被伪造。
  */
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { clientAuthGuard } from "#/middleware/client-auth";
-import { approveBind, inspectBind } from "#/services/tunnel/tunnel-bind.server";
+import { adminAuthGuard } from "#/middleware/admin-auth";
+import { approveBind, inspectBind } from "#/services/device/device-bind.server";
 
 /** 设备码入参。 */
 export const bindCodeSchema = z.object({
@@ -45,13 +45,13 @@ export const inspectBindSFn = createServerFn({ method: "GET" })
 /**
  * 批准设备绑定（把该设备码归到自己名下）。
  *
- * 必须已登录：设备归属需要一个确定的责任主体。
+ * 必须已登录：设备归属需要一个确定的责任主体（管理端账号）。
  */
 export const approveBindSFn = createServerFn({ method: "POST" })
 	.validator(bindCodeSchema)
-	.middleware([clientAuthGuard])
+	.middleware([adminAuthGuard])
 	.handler(async ({ data: { code }, context }) => {
-		const ok = await approveBind(code, context.userId);
+		const ok = await approveBind(code, context.user.id);
 		if (!ok) {
 			return {
 				success: false as const,

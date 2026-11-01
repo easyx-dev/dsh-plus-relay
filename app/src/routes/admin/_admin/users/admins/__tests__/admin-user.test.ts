@@ -275,20 +275,24 @@ describe("deleteAdminUser", () => {
 });
 
 describe("resetAdminPassword", () => {
-	it("成功重置密码返回 true", async () => {
+	it("成功重置密码返回 true，并自增令牌版本（旧 token 立即失效）", async () => {
 		const mockRecord = { id: "1", username: "admin" };
-		mockDb.update.mockReturnValue({
-			set: vi.fn(() => ({
-				where: vi.fn(() => ({
-					returning: vi.fn().mockResolvedValue([mockRecord]),
-				})),
+		const setMock = vi.fn(() => ({
+			where: vi.fn(() => ({
+				returning: vi.fn().mockResolvedValue([mockRecord]),
 			})),
-		});
+		}));
+		mockDb.update.mockReturnValue({ set: setMock });
 
 		const result = await resetAdminPassword("1", "newpassword");
 
 		expect(result).toBe(true);
 		expect(mockBcryptHash).toHaveBeenCalledWith("newpassword", 12);
+		// tokenVersion 用 SQL 自增表达式，形状是 drizzle 的 SQL 对象；
+		// 断言「存在」即可——它的语义由 resolveAdminAuthContext 的比对用例覆盖。
+		expect(setMock).toHaveBeenCalledWith(
+			expect.objectContaining({ tokenVersion: expect.anything() }),
+		);
 	});
 
 	it("用户不存在时返回 false", async () => {

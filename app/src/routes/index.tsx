@@ -1,6 +1,6 @@
 /**
- * 前台首页：relay 门户落地页
- * 说明 relay 的用途、进入「我的设备」，未登录时引导登录
+ * 前台首页：relay 的公开落地页
+ * 说明 relay 的用途并引导到管理端；设备访问统一从管理端的设备列表进入。
  */
 
 import {
@@ -10,8 +10,7 @@ import {
 	UserOutlined,
 } from "@ant-design/icons";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button, Card, Space, Typography } from "antd";
-import { useClientAuth } from "#/components/client";
+import { Button, Card, Typography } from "antd";
 import { useGlobalStore, useTranslation } from "#/components/providers";
 
 export const Route = createFileRoute("/")({
@@ -33,13 +32,12 @@ const FEATURES = [
 	{
 		icon: <UserOutlined />,
 		label: "登录后授权",
-		desc: "浏览器先过 relay 认证，再凭一次性票据换取设备访问凭据。",
+		desc: "浏览器先过 relay 认证，登录管理端后即可访问该设备。",
 	},
 ];
 
 function HomePage() {
 	const { t } = useTranslation();
-	const { user } = useClientAuth();
 	const { systemConfig } = useGlobalStore();
 	const siteName = systemConfig?.site_name || "FSDX";
 
@@ -52,26 +50,11 @@ function HomePage() {
 						"公网中继：把内网里的 DSH 安全地暴露到浏览器，只需目标机主动连出。",
 					)}
 				</Typography.Paragraph>
-				<Space size="middle">
-					{user ? (
-						<Link to="/devices">
-							<Button type="primary" size="large" icon={<ArrowRightOutlined />}>
-								{t("进入我的设备")}
-							</Button>
-						</Link>
-					) : (
-						<>
-							<Link to="/login">
-								<Button type="primary" size="large">
-									{t("登录")}
-								</Button>
-							</Link>
-							<Link to="/register">
-								<Button size="large">{t("注册")}</Button>
-							</Link>
-						</>
-					)}
-				</Space>
+				<Link to="/admin">
+					<Button type="primary" size="large" icon={<ArrowRightOutlined />}>
+						{t("进入管理后台")}
+					</Button>
+				</Link>
 			</section>
 
 			<section className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-3">

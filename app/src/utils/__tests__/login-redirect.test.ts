@@ -10,11 +10,11 @@ describe("parseLoginRedirect", () => {
 	it("接受站内绝对路径", () => {
 		expect(parseLoginRedirect("/")).toEqual({ redirect: "/" });
 		expect(parseLoginRedirect("/d/abc/")).toEqual({ redirect: "/d/abc/" });
-		expect(parseLoginRedirect("/admin/tunnel")).toEqual({
-			redirect: "/admin/tunnel",
+		expect(parseLoginRedirect("/admin/devices")).toEqual({
+			redirect: "/admin/devices",
 		});
-		expect(parseLoginRedirect("/admin/tunnel?page=2")).toEqual({
-			redirect: "/admin/tunnel?page=2",
+		expect(parseLoginRedirect("/admin/devices?page=2")).toEqual({
+			redirect: "/admin/devices?page=2",
 		});
 	});
 

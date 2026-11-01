@@ -263,15 +263,15 @@ export const ADMIN_PERMISSIONS = {
 		"导入翻译",
 		"允许从 JSON 文件导入翻译数据",
 	),
-	// 隧道设备
-	TUNNEL_VIEW: definePermission(
-		"tunnel:view",
-		"查看隧道设备",
-		"允许查看已授权的隧道设备列表与在线状态",
+	// 设备
+	DEVICE_VIEW: definePermission(
+		"device:view",
+		"查看设备",
+		"允许查看已授权的设备列表与在线状态",
 	),
-	TUNNEL_MANAGE: definePermission(
-		"tunnel:manage",
-		"管理隧道设备",
+	DEVICE_MANAGE: definePermission(
+		"device:manage",
+		"管理设备",
 		"允许停用、吊销设备，以及立即断开在线隧道",
 	),
 } as const;

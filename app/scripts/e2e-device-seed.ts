@@ -4,20 +4,19 @@
  * 走与真实用户完全相同的路径（`startBind → approveBind → pollBind`），
  * 而不是任何旁路端点——这样探针验的就是发货路径，而不是一个只存在于测试里的入口。
  *
- * 隔离库是全新的，没有客户端账号，因此这里按需建一个（设备必须归属某个账号）。
+ * 单人部署下设备归属人就是管理员，因此这里按需取（或建）一个管理员账号。
  *
  * 用法：tsx scripts/e2e-device-seed.ts <输出文件路径>
  */
 
 import { writeFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
 import { db } from "../src/db/index.ts";
-import { clientUser } from "../src/db/schema/index.ts";
+import { adminUser } from "../src/db/schema/index.ts";
 import {
 	approveBind,
 	pollBind,
 	startBind,
-} from "../src/services/tunnel/tunnel-bind.server.ts";
+} from "../src/services/device/device-bind.server.ts";
 import { logger } from "../src/shared-services/logger/index.ts";
 
 const outPath = process.argv[2];
@@ -34,36 +33,28 @@ const probeUsername = "e2e-device-owner";
 /**
  * 取（或建）归属账号。
  *
- * 设备必须属于某个客户端用户（绑定流程的定义如此）。优先复用探针自己的
- * 命名空间（`e2e-device-owner`），其次用库里已有的任意账号；都没有就建一个。
- * 新建账号只用于探针，不参与任何登录。
+ * 设备必须归属某个管理员账号（绑定流程的定义如此）。优先复用库里已有的管理员；
+ * 全新隔离库没有任何账号时才建一个账号——它只用于探针，不参与任何登录。
  */
 async function ensureOwner(): Promise<string> {
 	const [existing] = await db
-		.select({ id: clientUser.id })
-		.from(clientUser)
-		.where(eq(clientUser.username, probeUsername))
+		.select({ id: adminUser.id })
+		.from(adminUser)
 		.limit(1);
 	if (existing !== undefined) return existing.id;
 
-	const [anyUser] = await db
-		.select({ id: clientUser.id })
-		.from(clientUser)
-		.limit(1);
-	if (anyUser !== undefined) return anyUser.id;
-
 	const [created] = await db
-		.insert(clientUser)
+		.insert(adminUser)
 		.values({
 			username: probeUsername,
 			email: `${probeUsername}@example.invalid`,
 			// 探针不登录这个账号，密码哈希只需满足非空约束
 			passwordHash: "not-used-by-probe",
-			clientRoleIds: [],
+			adminRoleIds: [],
+			isRoot: true,
 			status: "active",
-			emailVerified: true,
 		})
-		.returning({ id: clientUser.id });
+		.returning({ id: adminUser.id });
 	if (created === undefined) throw new Error("创建探针归属账号失败");
 	return created.id;
 }

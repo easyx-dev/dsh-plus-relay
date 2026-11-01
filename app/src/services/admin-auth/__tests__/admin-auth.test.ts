@@ -57,6 +57,7 @@ import {
 	getAdminUserForAuth,
 } from "#/services/admin-auth/admin-auth.server";
 import { adminUserCache } from "#/services/admin-auth/admin-user.cache";
+import { resetRateLimiters } from "#/shared-services/rate-limit";
 
 describe("adminLogin", () => {
 	const mockUser = {
@@ -70,6 +71,8 @@ describe("adminLogin", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// 限流是进程级单例：不重置的话上一个用例的失败次数会漏到下一个用例。
+		resetRateLimiters();
 	});
 
 	it("正确凭据登录成功，返回 token 和用户信息", async () => {
@@ -128,6 +131,97 @@ describe("adminLogin", () => {
 
 		expect(mockDb.update).toHaveBeenCalled();
 	});
+
+	it("签发时把账号当前的令牌版本写进载荷", async () => {
+		mockRows.mockResolvedValue([{ ...mockUser, tokenVersion: 3 }]);
+		vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+		mockSignToken.mockResolvedValue("token");
+
+		await adminLogin("admin", "pw");
+
+		expect(mockSignToken).toHaveBeenCalledWith(
+			expect.objectContaining({ v: 3 }),
+		);
+	});
+});
+
+describe("adminLogin 限流", () => {
+	const mockUser = {
+		id: "admin-1",
+		username: "admin",
+		email: "admin@test.com",
+		passwordHash: "hashed-pw",
+		status: "active",
+		deletedAt: null,
+		tokenVersion: 0,
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		resetRateLimiters();
+	});
+
+	it("连续失败达到阈值后封锁，且封锁期间不再查库", async () => {
+		mockRows.mockResolvedValue([mockUser]);
+		vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			await adminLogin("admin", "wrong");
+		}
+		const selectsBefore = mockDb.select.mock.calls.length;
+
+		const blocked = await adminLogin("admin", "wrong");
+
+		expect(blocked.success).toBe(false);
+		expect(blocked.message).toContain("过于频繁");
+		// 封锁判定在查库之前：不查库也就无从泄露「这个账号是否存在」。
+		expect(mockDb.select.mock.calls.length).toBe(selectsBefore);
+	});
+
+	it("用户不存在同样计入失败（不泄露账号是否存在）", async () => {
+		mockRows.mockReset().mockResolvedValue([]);
+
+		for (let attempt = 0; attempt < 5; attempt += 1) {
+			await adminLogin("ghost", "x");
+		}
+
+		const blocked = await adminLogin("ghost", "x");
+		expect(blocked.message).toContain("过于频繁");
+	});
+
+	it("登录成功后清零失败计数", async () => {
+		mockRows.mockResolvedValue([mockUser]);
+		vi.mocked(bcrypt.compare).mockResolvedValueOnce(false as never);
+		await adminLogin("admin", "wrong");
+
+		vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+		mockSignToken.mockResolvedValue("token");
+		const ok = await adminLogin("admin", "right");
+		expect(ok.success).toBe(true);
+
+		// 计数已清零：再错 4 次（低于阈值 5）仍应拿到普通失败提示而不是封锁。
+		vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+		for (let attempt = 0; attempt < 4; attempt += 1) {
+			const result = await adminLogin("admin", "wrong");
+			expect(result.message).toBe("用户名或密码错误");
+		}
+	});
+
+	it("同一地址的登录请求按频率限制（bcrypt 是 CPU 成本）", async () => {
+		mockRows.mockResolvedValue([mockUser]);
+		vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+		mockSignToken.mockResolvedValue("token");
+
+		// 全部成功登录：失败计数每次都被清零，能触发的只剩「每地址 30 次/10 分钟」。
+		for (let attempt = 0; attempt < 30; attempt += 1) {
+			const ok = await adminLogin("admin", "pw", "203.0.113.9");
+			expect(ok.success).toBe(true);
+		}
+
+		const blocked = await adminLogin("admin", "pw", "203.0.113.9");
+		expect(blocked.success).toBe(false);
+		expect(blocked.message).toContain("过于频繁");
+	});
 });
 
 describe("getAdminUserForAuth", () => {
@@ -139,6 +233,7 @@ describe("getAdminUserForAuth", () => {
 		isRoot: false,
 		adminRoleIds: ["role-1"],
 		status: "active",
+		tokenVersion: 0,
 	};
 
 	beforeEach(() => {

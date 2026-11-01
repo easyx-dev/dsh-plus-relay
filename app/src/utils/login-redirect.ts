@@ -25,7 +25,7 @@ export interface LoginRedirect {
 /**
  * 校验 `redirect` 是否为安全的站内路径。
  *
- * 接受：`/`、`/d/<id>/`、`/admin/tunnel?x=1`
+ * 接受：`/`、`/d/<id>/`、`/admin/devices?x=1`
  * 拒绝：外部 URL、协议相对 URL（`//evil.com`）、反斜杠变体（`/\evil.com`）、
  *       非字符串、空串、不以斜杠开头的相对路径
  *

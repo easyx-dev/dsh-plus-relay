@@ -93,8 +93,6 @@ export interface DashboardSections {
 
 /** 仪表盘概览聚合结果：未授权区块恒为 null */
 export interface DashboardOverview {
-	/** 未删除的客户端用户总数（仅需 dashboard:view 权限） */
-	clientUserTotal: number;
 	traffic: DashboardTraffic | null;
 	system: SystemOverview | null;
 	/** STORAGE_DIR 占用统计（含磁盘容量），系统域权限门控 */

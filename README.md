@@ -2,7 +2,7 @@
 
 公网侧 relay：把内网里的 DSH 经**出站隧道**暴露给浏览器，并自带一套 antd 管理端（设备、用户、角色、配置、文件、日志、埋点）。
 
-基于 TanStack Start 构建，涵盖管理端（`/admin`，antd）与客户端门户（`/`，antd + Tailwind），两端都是浏览器渲染。
+基于 TanStack Start 构建：管理端在 `/admin`（antd），`/` 是公开落地页；页面都在浏览器渲染。单人部署，管理端账号即设备归属人，只有一套认证。
 
 ## 技术栈
 
@@ -34,8 +34,8 @@ pnpm dev
 
 | 端 | 入口 | UI | 渲染模式 |
 |----|------|-----|---------|
-| 管理端 | `/admin` | Ant Design | 浏览器渲染 |
-| 客户端门户 | `/` | Ant Design + Tailwind | 浏览器渲染 |
+| 管理端 | `/admin`（设备列表在 `/admin/devices`） | Ant Design | 浏览器渲染 |
+| 公开页 | `/`、`/bind` | Ant Design + Tailwind | 浏览器渲染 |
 | 隧道流量 | `/d/<设备ID>/` | 被穿透的 DSH 自己 | 由 DSH 决定 |
 
 > relay 自己占根路径，设备流量只占 `/d/<设备ID>/`；没有 basepath，也没有 `RELAY_ADMIN_BASE`。旧的 `/dsh_relay/**` 链接会 301/308 跳到新地址（保留一个版本）。

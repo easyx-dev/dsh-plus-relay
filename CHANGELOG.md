@@ -4,7 +4,71 @@
 
 ## [Unreleased]
 
+### Refactor
+
+- **命名收敛：设备与公开页不再借用 `tunnel` / `client` 词汇**：
+  - `src/services/tunnel/*` → `src/services/device/*`（`device.server.ts` / `device-admin.server.ts` / `device-bind.server.ts` / `device.schemas.ts`）；符号 `TunnelDeviceRow` → `DeviceRow`、`TunnelDeviceListParams` → `DeviceListParams`、`getTunnelDeviceList` → `getDeviceList`、`getTunnelPresenceSummary` → `getDevicePresenceSummary`、`tunnelDeviceColumns` → `deviceColumns`。
+  - 管理端 `/admin/tunnel` → `/admin/devices`（路由目录、导航、登录默认落点、e2e 全部同步）；权限码 `tunnel:view`/`tunnel:manage` → `device:view`/`device:manage`；审计 targetType `tunnel` → `device`（日志元数据补 `device`）。
+  - 公开页主题：`CLIENT_THEME` / `client-theme` / `client-neutral-*` → `PUBLIC_THEME` / `public-theme` / `public-neutral-*`；`ClientRootDocument` / `ClientAntdProvider` → `PublicRootDocument` / `PublicAntdProvider`。
+  - 注意：主题 storageKey 与权限码变更不保留迁移（开发初期），旧主题偏好与旧角色权限串失效。
+
+- **删除兼容层与无调用方的死代码（开发初期，不留历史包袱）**：
+  - 删除 `/dsh_relay/**` 的 301/308 兼容跳转：`LEGACY_ADMIN_BASE`、`legacyAdminRedirect()`、中间件分支与对应单测一并移除，旧路径现在直接 404。
+  - 迁移 `20261031162328_keen_tomorrow_man`：`DROP TABLE client_user` / `client_role`，`DROP COLUMN tunnel_device.owner_user_id` 与其索引；设备绑定不再写归属列。
+  - 删除无调用方的导出：`TunnelSession.sweep()`、`currentFraming` / `openStreams` / `whenReady`、`dshSessionCount()`、`EXCHANGE_TIMEOUT_MS`、`disconnectAllTunnels()`、服务层与注册表的 `isDeviceOnline()`、`deviceMount()`、`registry.list()`、`activeDeviceCondition`、`toBodyInit()`、`peekFrame()`、聚合版 `proxyRequest()`（测试改用 `proxyRequestStream()`）。
+  - `.env.example` 删除 `RELAY_ADMIN_HOST` / `RELAY_ADMIN_ORIGIN` 与「域名分离」段落；Vite `allowedHosts` 默认不再硬编码公开域名（改用 `RELAY_DEV_ALLOWED_HOSTS`）。
+
+- **隧道 WebSocket 改为 Nitro 文件路由，删除自造的分发层**：`/tunnel` → `app/server/routes/tunnel.ts`，`/d/<id>/api/remote.mux` → `app/server/routes/d/[id]/[...rest].ts`（同一路由只接升级请求，普通 HTTP 仍由隧道中间件回灌）；删除 `server/middleware/websocket.ts`、`src/tunnel/websocket/endpoint.ts` 及其单测。
+  - 依据：Nitro 的 WebSocket 本身就是文件路由，且具体路由优先于 Start 的 `/**`；升级请求不再依赖全局中间件的执行顺序，也不必再维护「路径 → 端点」的分发表。
+
+### Infrastructure
+
+- **Docker 部署链路原本是坏的**：`Dockerfile` 仍在 `COPY packages/ui-ssr/package.json`，而该包已随精简删除——`docker build` 第一步就失败；`docker-compose.yml` 也没有把 `RELAY_PUBLIC_ORIGIN` / `HSTS_*` 转发进容器，照 compose 部署时「强制 HTTPS」永远开不起来（容器里读到的是空值）。
+  - 删掉那行 `COPY`；compose 的 `environment` 补 `RELAY_PUBLIC_ORIGIN` / `HSTS_INCLUDE_SUBDOMAINS` / `HSTS_PRELOAD` / `CONFIG_ENCRYPTION_KEY`。
+
+### Fix
+
+- **大请求体全量堆在 relay 内存里**：`proxyRequestStream()` 先 `await request.arrayBuffer()` 再发帧，DSH 的上传上限是 300 MB，而 compose 给的是 `mem_limit: 1g`——两个并发大上传就能把容器打爆。
+  - 新增 `prepareBody()`：不超过 1 MiB 的请求体整段缓冲（保留 401 换 cookie 后的重放能力），更大的转成 `ReadableStream` 由 `TunnelSession.pumpRequestBody()` 边读边发 `body` 帧，内存占用与请求体大小无关，代价是这类请求不再重试。
+  - 请求体读失败时拒绝等待中的响应头（`abortStream()`），不再让调用方挂到 5 分钟超时。
+
+- **流式响应没有上限：慢消费者会把整段响应攒进进程**：`TunnelSession.stream()` 的 `ReadableStream` 用默认队列策略（按分片数计），量不出真实积压。
+  - 改用 `ByteLengthQueuingStrategy`（高水位 8 MiB），并把「消费者落后超过 32 MiB」定义为硬上限：超限即向插件发 `cancel`、以明确错误终结这条流，而不是无限增长。
+
+- **「重置密码」踢不掉已登录的会话**：JWT 无状态、有效期 7 天，改密只更新哈希，旧 token 继续有效——账号被盗后做标准处置也拦不住攻击者。
+  - `admin_user` 新增 `token_version`（迁移 `20261101012002_nappy_mystique`）；JWT 载荷新增必填的 `v`，签发时取该账号当前版本。
+  - `resolveAdminAuthContext()` 与 `getCurrentUser`（含缓存条目）比对版本，不一致按未登录处理；`resetAdminPassword()` 与 `resetAdminPasswordByEmail()` 用 `token_version = token_version + 1` 自增并清缓存。
+  - 测试：`middleware/__tests__/admin-auth.test.ts`、`services/admin-auth/__tests__/{admin-auth,get-current-admin}.test.ts`、`users/admins/__tests__/admin-user.test.ts`。
+  - ⚠️ 一次性影响：本次之前签发的 Cookie 没有 `v` 字段，升级后所有人需要重新登录一次。
+
+- **登录与设备码端点零限流**：`/admin/login` 是全部设备访问的唯一闸门，可被在线爆破；`/api/tunnel/bind/{start,poll}` 是公开端点，`start` 每次调用都会写一行并触发过期清扫。
+  - 新增 `src/shared-services/rate-limit/`：`WindowLimiter`（固定窗口）与 `FailureLimiter`（连续失败指数退避），带键数量上限，状态挂 `globalThis`。
+  - 登录：按「账号」与「IP」双维度失败退避（5 次起封锁 30s，翻倍至 15min 上限），另加每 IP 30 次/10 分钟的请求速率；封锁判定在查库**之前**，未知用户名与密码错误共用同一套记账，不产生账号枚举探针。
+  - 设备码：`start` 20 次/10min（按 IP）、`poll` 600 次/10min（面板 2 秒一次轮询），外加进程级 1200 次/分钟总闸门——`X-Forwarded-For` 可伪造，只有总闸门不可绕过；超限回 429 + `retry-after`。
+  - 测试：`src/shared-services/rate-limit/__tests__/limiter.test.ts`（10 例）、`admin-auth.test.ts` 新增限流用例。
+
+- **SSE / 长响应被整体缓冲：`/plugins/events` 300 秒超时，终端与插件控制台拿不到数据**：隧道 HTTP 代理要等 `done` 帧才把整个响应返回，浏览器在流结束前拿不到响应头。
+  - `TunnelSession.stream()`：收到 `res` 帧就解析响应头，后续 `data` 帧直接推进 `ReadableStream`；超时只作用于响应头阶段，消费者取消时向插件发 `cancel`。
+  - 隧道中间件改为直接返回该流；`proxyRequest` 保留为聚合封装（短响应/测试用），响应侧同样剥掉逐跳头（`transfer-encoding` 等）。
+  - 设备名下的**所有** WS 升级都转发（不再只认 `/api/remote.mux`），终端等其它 WS 端点可用。
+
+- **浏览器 mux 建连即被 1002 关闭（GUI 永久「重新连接中」）**：隧道协议把已升级套接字当**原始字节流**，插件把负载原样写进上游裸 socket；而 relay 的 mux 把 crossws 解码后的**消息体**直接当负载发出，缺 WS 帧头与掩码，DSH 按协议错误关闭连接。
+  - 新增 `src/tunnel/ws-frame.ts`：上行重新编掩码帧、下行拆帧并重组分片；mux 路由改为按帧转发（ping→pong、close 透传），并把协商后的 session 放进 `peer.context`，不再按 deviceId 重查。
+  - `proxyUpgrade` 剥掉 `sec-websocket-extensions`：插件按原始字节转发、没有解压能力，不能让上游协商 permessage-deflate。
+  - 测试：`src/tunnel/__tests__/ws-frame.test.ts`（10 例）。
+
+- **同一设备重连后新隧道被旧连接的 close 注销（插件在线但请求全部 503）**：`TunnelRegistry.detach` 增加「期望隧道」校验，连接自身的 close/error 只注销自己登记的那条；`forgetDevice` 同理只在仍是当前隧道时执行。
+  - 测试：新增 `src/tunnel/__tests__/registry.test.ts`（10 例，含「旧连接 close 不得注销新连接」回归用例）。
+
 ### Breaking Changes
+
+- ⚠️ **收敛为单身份：删除客户端用户体系与设备票据/凭据**：单人部署下管理端账号即设备归属人，隧道访问沿用 `admin_token` cookie（同源、HttpOnly），不再有第二套登录态。
+  - 删除：`services/client-{auth,role,user}`、`middleware/client-auth*`、`permissions/client-permissions`、`utils/client-token`、`routes/{devices,login,register,forgot-password}`、管理端 `client-roles` 与 `users/clients` 页、`components/client`、`db/schema/client-{user,role}`（两张表暂不 DROP，便于回滚）。
+  - 隧道：`/d/<id>/` 未登录 302 到 `/admin/login?redirect=…`（不再是 `/login`）；删除一次性 URL 票据、`dsh_device_pass` cookie 与 `device-ticket.server.ts`；mux WS 同口径 401。
+  - 绑定：`/bind?code=…` 改用管理端登录态与 `adminAuthGuard`，归属人记为管理员 id。
+  - 入口：`/` 只保留说明与「进入管理后台」；设备列表并入 `/admin/tunnel`，行内「设备入口」直接打开 `/d/<id>/`。
+  - 顺带清理：`TUNNEL_COOKIE_DOMAIN` / `cookieDomain()`（单域名不需要跨子域共享 cookie）、`COOKIE_NAMES.CLIENT_TOKEN`、e2e 的客户端登录 fixtures 与 6 个客户端用例。
+  - 验证：`pnpm check` 通过；95 文件 / 951 用例通过；`vite build` 产物路由表为 `/tunnel` → `/d/:id/**:rest` → `/**`。
 
 - ⚠️ **relay 自己占根，删除 `/dsh_relay` basepath 与 `RELAY_ADMIN_BASE`**：设备流量本来就只在 `/d/<设备ID>/`，relay 的页面与端点不再需要退让到前缀下。
   - 入口变化：管理端 `/dsh_relay/admin` → `/admin`，客户端门户 `/dsh_relay` → `/`，Prometheus 抓取地址 `/dsh_relay/api/metrics` → `/api/metrics`；`/health` 不变。

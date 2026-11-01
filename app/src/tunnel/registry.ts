@@ -5,7 +5,7 @@
  *
  * 注册表刻意不持久化。relay 重启 = 所有隧道断开 = 访问立即失效，
  * 这正是「切断隧道是唯一止损手段」这一性质的自然体现
- * （见 dsh-plus/docs/04-风险与运维.md）。
+ * （见插件仓 dsh-plus-plugin/docs/04-风险与运维.md）。
  *
  * ## 为什么按 deviceId 索引（而不是 authority）
  *
@@ -76,11 +76,15 @@ class TunnelRegistry {
 	 * 移除一条隧道。
 	 *
 	 * @param deviceId - 设备主键。
-	 * @returns 被移除的隧道，若本就不存在则为 undefined。
+	 * @param expected - 期望移除的那条隧道。连接自身的 close/error 回调**必须**传它：
+	 *   同一设备重连时新连接先 attach、旧连接后 close，不带校验的 detach 会把
+	 *   新连接一起删掉——插件显示在线，relay 却查不到隧道，所有请求变成 503。
+	 * @returns 被移除的隧道；不存在或已被别的隧道替换时为 undefined。
 	 */
-	detach(deviceId: string): LiveTunnel | undefined {
+	detach(deviceId: string, expected?: LiveTunnel): LiveTunnel | undefined {
 		const tunnel = this.byDevice.get(deviceId);
 		if (tunnel === undefined) return undefined;
+		if (expected !== undefined && tunnel !== expected) return undefined;
 		this.byDevice.delete(deviceId);
 		return tunnel;
 	}
@@ -96,17 +100,6 @@ class TunnelRegistry {
 	 */
 	findByDevice(deviceId: string): LiveTunnel | undefined {
 		return this.byDevice.get(deviceId);
-	}
-
-	/**
-	 * 列出所有在线隧道。
-	 *
-	 * @returns 隧道快照（按连接时间升序）。
-	 */
-	list(): LiveTunnel[] {
-		return [...this.byDevice.values()].sort(
-			(a, b) => a.connectedAt - b.connectedAt,
-		);
 	}
 
 	/** 在线设备数量。 */
@@ -131,19 +124,6 @@ class TunnelRegistry {
 	/** 清空注册表（进程关闭时调用）。 */
 	clear(): void {
 		this.byDevice.clear();
-	}
-
-	/**
-	 * 该设备当前是否在线。
-	 *
-	 * 与 {@link findByDevice} 等价，单独命名是为了让调用点的意图更清楚
-	 * （「是否在线」而不是「取隧道」）。
-	 *
-	 * @param deviceId - 设备主键。
-	 * @returns 是否在线。
-	 */
-	isDeviceOnline(deviceId: string): boolean {
-		return this.byDevice.has(deviceId);
 	}
 }
 

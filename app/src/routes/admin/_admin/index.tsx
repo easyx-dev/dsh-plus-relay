@@ -58,7 +58,7 @@ export const Route = createFileRoute("/admin/_admin/")({
 
 /** 组装 KPI 卡：流量域未授权时省略访问指标，系统域未授权时省略存储占用 */
 function buildKpiItems(overview: DashboardOverview): AnalyticsKpiItem[] {
-	const { clientUserTotal, traffic, storage } = overview;
+	const { traffic, storage } = overview;
 	const items: AnalyticsKpiItem[] = [];
 
 	if (traffic) {
@@ -81,8 +81,6 @@ function buildKpiItems(overview: DashboardOverview): AnalyticsKpiItem[] {
 			},
 		);
 	}
-
-	items.push({ title: "客户端用户总数", value: clientUserTotal });
 
 	if (storage) {
 		items.push({

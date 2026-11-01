@@ -70,10 +70,9 @@ function extractTranslationKeys(source: string): string[] {
 	return keys;
 }
 
-/** 前台 i18n 使用范围：顶层路由（不含 admin）+ 客户端组件 */
+/** 前台 i18n 使用范围：顶层路由（不含 admin） */
 const FRONTEND_DIRS = [
 	fileURLToPath(new URL("../../../routes", import.meta.url)),
-	fileURLToPath(new URL("../../../components/client", import.meta.url)),
 ];
 
 /**

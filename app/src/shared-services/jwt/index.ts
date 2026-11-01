@@ -13,6 +13,13 @@ export const jwtPayloadSchema = z.object({
 	username: z.string().min(1),
 	/** admin 或 client */
 	userType: z.enum(["admin", "client"]),
+	/**
+	 * 令牌版本：与 `admin_user.token_version` 比对。
+	 *
+	 * 签发后若账号改过密码，数据库里的版本会自增，这份旧令牌就会被判定失效，
+	 * 不必等 7 天自然过期。
+	 */
+	v: z.number().int().nonnegative(),
 });
 
 /** JWT 载荷 */

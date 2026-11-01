@@ -7,21 +7,14 @@ import { TanStackDevtools } from "@tanstack/react-devtools";
 import { createRootRoute, useLocation } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { Fragment, useEffect } from "react";
-import { ClientAuthProvider } from "#/components/client";
-import { AdminRootDocument, ClientRootDocument } from "#/components/Document";
+import { AdminRootDocument, PublicRootDocument } from "#/components/Document";
 import { GlobalStoreProvider } from "#/components/providers";
 import { SfnErrorDialogHost } from "#/components/SfnErrorDialog";
 import { getVisibleConfigsSFn } from "#/shared-services/config/config.functions";
 import { getLocaleBundleSFn } from "#/shared-services/i18n/i18n.functions";
 import { DEFAULT_LOCALE } from "#/shared-services/i18n/i18n.types";
-import { installClientAuthFetch } from "#/utils/client-token";
 import { stripSfnErrorMeta } from "#/utils/error-utils";
 import { installSfnErrorFallback } from "#/utils/sfn-error";
-
-// 在模块加载期即包装 fetch（而非等到组件 effect）：
-// 路由 beforeLoad 可能早于根组件挂载执行，晚安装会让首次鉴权判断读不到登录态，
-// 症状是「已登录用户访问 /login 没有被重定向」。该函数自带浏览器与幂等守卫。
-if (typeof window !== "undefined") installClientAuthFetch();
 
 export const Route = createRootRoute({
 	// 外壳保持 SSR（HTML 骨架 + loader 数据），页面内容两端都在浏览器渲染：
@@ -93,9 +86,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 						systemConfig: data.systemConfig,
 					}}
 				>
-					<ClientAuthProvider>
-						<ClientRootDocument>{children}</ClientRootDocument>
-					</ClientAuthProvider>
+					<PublicRootDocument>{children}</PublicRootDocument>
 				</GlobalStoreProvider>
 			)}
 			<TanStackDevtools

@@ -105,6 +105,7 @@ describe("resolveAdminAuthContext", () => {
 			userId: "admin-1",
 			username: "admin",
 			userType: "admin",
+			v: 0,
 		});
 		mockGetAdminUserForAuth.mockResolvedValue({
 			success: true,
@@ -113,6 +114,7 @@ describe("resolveAdminAuthContext", () => {
 			email: "admin@test.com",
 			isRoot: true,
 			rolePermissions: ["**"],
+			tokenVersion: 0,
 		});
 
 		const ctx = await resolveAdminAuthContext("valid-token");
@@ -133,6 +135,28 @@ describe("resolveAdminAuthContext", () => {
 			reason: "not_found",
 		});
 		await expect(resolveAdminAuthContext("ghost-token")).rejects.toMatchObject({
+			statusCode: 401,
+		});
+	});
+
+	it("令牌版本落后于账号时抛 401（改密即作废旧 token）", async () => {
+		mockVerifyToken.mockResolvedValue({
+			userId: "admin-1",
+			username: "admin",
+			userType: "admin",
+			v: 1,
+		});
+		mockGetAdminUserForAuth.mockResolvedValue({
+			success: true,
+			id: "admin-1",
+			username: "admin",
+			email: "admin@test.com",
+			isRoot: true,
+			rolePermissions: ["**"],
+			tokenVersion: 2,
+		});
+
+		await expect(resolveAdminAuthContext("stale-token")).rejects.toMatchObject({
 			statusCode: 401,
 		});
 	});
