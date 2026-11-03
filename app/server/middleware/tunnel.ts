@@ -1,34 +1,30 @@
 /**
- * 隧道 HTTP 代理中间件：把 `/d/<deviceId>/…` 上的普通请求转发进对应隧道。
+ * 隧道 HTTP 代理中间件：把 `/d/<deviceId>/…` 上的普通请求转发到目标机。
  *
  * ## 只认一个命名空间：`/d/<id>`
  *
  * relay 只保留 `/d/<deviceId>/…` 作为隧道流量；其余路径（页面、Server Route、
- * 插件端点、静态资源、`/health`）一律放行给 relay 自己的处理链。早期版本用
- * 「不在 `/dsh_relay` 前缀下就算隧道」，那会把 relay 的应用挤到前缀里，也
- * 制造了资源前缀与路由前缀的耦合；现在两者都不需要了。
+ * 插件端点、静态资源、`/health`）一律放行给 relay 自己的处理链。
  *
- * ## 只处理普通 HTTP，WebSocket 由路由处理
+ * ## 数据面是 frp
  *
- * 中间件返回 `Response`，无法接管 socket；升级请求在这里直接放行，交给
- * `server/routes/tunnel.ts`（插件接入）与 `server/routes/d/[id]/[...rest].ts`
- * （DSH 的 mux）。两者都是 Nitro 文件路由，不再需要中间件分发。
+ * 传输交给 frp（见 docs/08-frp-数据面方案.md）：本中间件只做「认证 → 剥前缀 →
+ * 转发到 frps vhost」这一段，不再自建任何协议。WebSocket 由
+ * `server/routes/d/[id]/[...rest].ts` 处理（中间件无法接管 socket）。
  *
- * ## 四条硬约束
+ * ## 三条硬约束
  *
- * 1. **`Host` 原样转发** —— DSH 的 cookie 绑定 authority，改写即认证断裂
- * 2. **剥掉挂载前缀** —— DSH 只认 origin-root 路由
- * 3. **DSH cookie 由 relay 持有** —— 注入上游、剥除下游，浏览器不接触
- * 4. **无隧道区分 503/404** —— 离线给 503（稍后可能恢复），未注册给 404
+ * 1. **剥掉挂载前缀** —— DSH 只认 origin-root 路由
+ * 2. **丢弃浏览器 cookie** —— relay 的登录态不该进目标机
+ * 3. **无隧道区分 503/404** —— 离线给 503（稍后可能恢复），未注册给 404
  */
 
 import { defineHandler } from "nitro";
 import { getRequestIP } from "h3";
-import { tunnelRegistry } from "#/tunnel/registry";
 import { parseDevicePath } from "#/tunnel/host";
 import { isWebSocketUpgrade } from "#/tunnel/infrastructure";
-import { dshCookieFor, renewDshCookie } from "#/tunnel/dsh-session.server";
-import { proxyRequestStream } from "#/tunnel/proxy";
+import { isDeviceFresh } from "#/tunnel/frp-hooks.server";
+import { proxyToFrp } from "#/tunnel/frp-proxy.server";
 import { verifyAdminCookie } from "#/tunnel/admin-auth.server";
 import { getDevice } from "#/services/device/device.server";
 import { logger } from "#/shared-services/logger";
@@ -98,73 +94,45 @@ export default defineHandler(async (event) => {
 
 	const actor = `admin:${admin.username}`;
 
-	const tunnel = tunnelRegistry().findByDevice(device.deviceId);
-	if (tunnel === undefined) {
-		// 没有在线隧道：区分「已注册的离线设备」与「根本不存在的设备」——
-		// 前者 503（稍后可能恢复），后者 404（不泄露本 relay 有哪些设备）。
-		const known = await getDevice(device.deviceId);
-		if (known === undefined) {
-			logger.info({ path: url.pathname, user: actor }, "未知设备：返回 404");
-			return new Response("not found", {
-				status: 404,
-				headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
-			});
-		}
+	// 在线状态由心跳判定（不是「注册表里有连接」）。设备必须已注册且最近有心跳，
+	// 否则一律按离线/未知处理——避免把请求打给一个不存在或已死的代理
+	// （frps 会返回它自己的 404 页，症状难查）。
+	const known = await getDevice(device.deviceId);
+	if (known === undefined) {
+		logger.info({ path: url.pathname, user: actor }, "未知设备：返回 404");
+		return new Response("not found", {
+			status: 404,
+			headers: {
+				"content-type": "text/plain; charset=utf-8",
+				"cache-control": "no-store",
+			},
+		});
+	}
+	if (!isDeviceFresh(device.deviceId)) {
 		logger.info(
 			{ deviceId: device.deviceId, path: url.pathname, user: actor },
-			"隧道离线：返回 503",
+			"frp 隧道离线：返回 503",
 		);
 		return new Response("tunnel is offline", {
 			status: 503,
-			headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "5" },
+			headers: {
+				"content-type": "text/plain; charset=utf-8",
+				"retry-after": "5",
+			},
 		});
 	}
-
-	if (tunnel.session.isClosed) {
-		return new Response("tunnel is closing", { status: 503, headers: { "retry-after": "1" } });
-	}
-
-	// relay 持有的 DSH 会话 cookie：由 relay 注入，浏览器永不接触。
-	const dshCookie = await dshCookieFor(tunnel.session, device.deviceId, host);
-	const target = {
-		path: `${device.rest}${url.search}`,
-		...(dshCookie === undefined ? {} : { dshCookie }),
-	};
 
 	try {
-		const response = await proxyRequestStream(
-			tunnel.session,
-			event.req,
-			target,
-			event.req.signal,
-			// 401 时换一份新 cookie 并重发一次。内部有冷却窗口，token 也失效时
-			// 不会每个请求都去打上游（见 renewDshCookie 的说明）。
-			{
-				renewCookie: () =>
-					renewDshCookie(tunnel.session, device.deviceId, host),
-			},
-		);
-
-		logger.debug(
-			{
-				deviceId: device.deviceId,
-				method: event.req.method,
-				path: url.pathname,
-				upstream: target.path,
-				status: response.status,
-				user: actor,
-			},
-			"隧道请求完成",
-		);
-		// 直接交出流：SSE / 终端这类长响应必须边到边推，不能等 done 再整体返回。
-		return new Response(response.body, {
-			status: response.status,
-			headers: response.headers,
+		return await proxyToFrp(event.req, {
+			path: `${device.rest}${url.search}`,
+			deviceId: device.deviceId,
 		});
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		logger.error({ deviceId: device.deviceId, path: url.pathname, err: error }, "隧道请求失败");
-		return new Response(`tunnel request failed: ${message}`, {
+		logger.error(
+			{ deviceId: device.deviceId, path: url.pathname, err: error },
+			"frp 转发失败",
+		);
+		return new Response("tunnel request failed", {
 			status: 502,
 			headers: { "content-type": "text/plain; charset=utf-8" },
 		});

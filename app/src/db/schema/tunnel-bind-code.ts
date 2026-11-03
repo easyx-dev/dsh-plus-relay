@@ -47,6 +47,14 @@ export const tunnelBindCode = sqliteTable(
 		/** 插件上报的平台与 DSH 版本，仅用于展示。 */
 		platform: text("platform"),
 		dshVersion: text("dsh_version"),
+		/**
+		 * 插件上报的安装标识（见 tunnel_device.installationId）。
+		 *
+		 * 领取密钥时据此判断「这台机器是否已经绑定过」：是则复用原设备行、
+		 * 只轮换密钥，从而让 /d/<id>/ 地址在重绑后保持稳定。
+		 * 为空表示旧版插件，退化为「每次都新建」。
+		 */
+		installationId: text("installation_id"),
 		/** 过期时刻。设备码短时有效，避免长期挂着的待批准请求。 */
 		expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 		/** 被哪个账号批准（当前为管理端账号 id）；非空即已批准。 */

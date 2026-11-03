@@ -31,9 +31,26 @@ vi.mock("#/services/system-metric/system-metric.server", () => ({
 	cleanupSystemMetrics: mockCleanupSystemMetrics,
 }));
 
-const { mockLoggerInfo } = vi.hoisted(() => ({ mockLoggerInfo: vi.fn() }));
+const { mockLoggerInfo, mockLoggerDebug } = vi.hoisted(() => ({
+	mockLoggerInfo: vi.fn(),
+	mockLoggerDebug: vi.fn(),
+}));
 vi.mock("#/shared-services/logger", () => ({
-	logger: { error: vi.fn(), info: mockLoggerInfo, warn: vi.fn() },
+	logger: {
+		error: vi.fn(),
+		info: mockLoggerInfo,
+		debug: mockLoggerDebug,
+		warn: vi.fn(),
+	},
+}));
+
+// 隧道心跳落库任务依赖 frp 钩子模块；这里只验证它被注册与调用，
+// 批次写入逻辑由 frp-hooks 自己的单测覆盖。
+const { mockFlushFrpPresence } = vi.hoisted(() => ({
+	mockFlushFrpPresence: vi.fn(),
+}));
+vi.mock("#/tunnel/frp-hooks.server", () => ({
+	flushFrpPresence: mockFlushFrpPresence,
 }));
 
 import { registerAllTasks } from "#/services/tasks/tasks.server";
@@ -45,17 +62,19 @@ describe("registerAllTasks", () => {
 
 	it("注册全部定时任务且配置正确", () => {
 		registerAllTasks();
-		expect(mockRegisterTask).toHaveBeenCalledTimes(4);
+		expect(mockRegisterTask).toHaveBeenCalledTimes(5);
 		const calls = mockRegisterTask.mock.calls;
 		expect(calls[0][0].name).toBe("系统监控指标采样");
 		expect(calls[0][0].cronExpression).toBe("* * * * *");
 		expect(calls[0][0].runOnInit).toBe(true);
-		expect(calls[1][0].name).toBe("清理过期临时文件");
-		expect(calls[1][0].cronExpression).toBe("0 * * * *");
-		expect(calls[2][0].name).toBe("清理过期日志文件");
-		expect(calls[2][0].cronExpression).toBe("0 3 * * *");
-		expect(calls[3][0].name).toBe("清理过期系统监控数据");
-		expect(calls[3][0].cronExpression).toBe("0 4 * * *");
+		expect(calls[1][0].name).toBe("隧道心跳落库");
+		expect(calls[1][0].cronExpression).toBe("*/30 * * * * *");
+		expect(calls[2][0].name).toBe("清理过期临时文件");
+		expect(calls[2][0].cronExpression).toBe("0 * * * *");
+		expect(calls[3][0].name).toBe("清理过期日志文件");
+		expect(calls[3][0].cronExpression).toBe("0 3 * * *");
+		expect(calls[4][0].name).toBe("清理过期系统监控数据");
+		expect(calls[4][0].cronExpression).toBe("0 4 * * *");
 	});
 
 	it("系统监控采样任务 handler 调用采样函数", async () => {
@@ -64,11 +83,22 @@ describe("registerAllTasks", () => {
 		expect(mockSampleSystemMetric).toHaveBeenCalledTimes(1);
 	});
 
+	it("隧道心跳落库任务调用批量落库函数", async () => {
+		mockFlushFrpPresence.mockResolvedValue(2);
+		registerAllTasks();
+		await mockRegisterTask.mock.calls[1][0].handler();
+		expect(mockFlushFrpPresence).toHaveBeenCalledTimes(1);
+		expect(mockLoggerDebug).toHaveBeenCalledWith(
+			{ written: 2 },
+			"已落库隧道心跳",
+		);
+	});
+
 	it("清理到过期文件时记录清理日志", async () => {
 		mockCleanExpiredFiles.mockResolvedValue(3);
 		mockCleanExpiredLogs.mockResolvedValue(0);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[1][0].handler();
+		await mockRegisterTask.mock.calls[2][0].handler();
 		expect(mockCleanExpiredFiles).toHaveBeenCalledTimes(1);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 3 },
@@ -79,7 +109,7 @@ describe("registerAllTasks", () => {
 	it("没有过期文件时不记录清理日志", async () => {
 		mockCleanExpiredFiles.mockResolvedValue(0);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[1][0].handler();
+		await mockRegisterTask.mock.calls[2][0].handler();
 		expect(mockCleanExpiredFiles).toHaveBeenCalledTimes(1);
 		expect(mockLoggerInfo).not.toHaveBeenCalled();
 	});
@@ -88,7 +118,7 @@ describe("registerAllTasks", () => {
 		mockCleanExpiredFiles.mockResolvedValue(0);
 		mockCleanExpiredLogs.mockResolvedValue(2);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[2][0].handler();
+		await mockRegisterTask.mock.calls[3][0].handler();
 		expect(mockCleanExpiredLogs).toHaveBeenCalledTimes(1);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 2 },
@@ -99,7 +129,7 @@ describe("registerAllTasks", () => {
 	it("过期系统监控数据清理任务 handler 正常执行", async () => {
 		mockCleanupSystemMetrics.mockReturnValue(5);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[3][0].handler();
+		await mockRegisterTask.mock.calls[4][0].handler();
 		expect(mockCleanupSystemMetrics).toHaveBeenCalledWith(7);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 5 },

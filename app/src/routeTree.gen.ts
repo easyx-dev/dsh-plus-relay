@@ -33,8 +33,10 @@ import { Route as AdminAdminOperationLogsAnalyticsRouteImport } from './routes/a
 import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_admin/system/monitor'
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsUiRouteImport } from './routes/admin/_admin/translations/ui'
+import { Route as ApiFrpHooksSecretRouteImport } from './routes/api/frp/hooks.$secret'
 import { Route as ApiTunnelBindPollRouteImport } from './routes/api/tunnel/bind/poll'
 import { Route as ApiTunnelBindStartRouteImport } from './routes/api/tunnel/bind/start'
+import { Route as ApiTunnelFrpConfigRouteImport } from './routes/api/tunnel/frp/config'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './routes/admin/_admin/file-explorer/download.$'
 import { Route as AdminAdminLogsDownloadIdRouteImport } from './routes/admin/_admin/logs/download.$id'
 import { Route as AdminAdminTrackAnalyticsIndexRouteImport } from './routes/admin/_admin/track/analytics/index'
@@ -167,6 +169,11 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const ApiFrpHooksSecretRoute = ApiFrpHooksSecretRouteImport.update({
+  id: '/api/frp/hooks/$secret',
+  path: '/api/frp/hooks/$secret',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTunnelBindPollRoute = ApiTunnelBindPollRouteImport.update({
   id: '/api/tunnel/bind/poll',
   path: '/api/tunnel/bind/poll',
@@ -175,6 +182,11 @@ const ApiTunnelBindPollRoute = ApiTunnelBindPollRouteImport.update({
 const ApiTunnelBindStartRoute = ApiTunnelBindStartRouteImport.update({
   id: '/api/tunnel/bind/start',
   path: '/api/tunnel/bind/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTunnelFrpConfigRoute = ApiTunnelFrpConfigRouteImport.update({
+  id: '/api/tunnel/frp/config',
+  path: '/api/tunnel/frp/config',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAdminFileExplorerDownloadSplatRoute =
@@ -230,8 +242,10 @@ export interface FileRoutesByFullPath {
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/frp/hooks/$secret': typeof ApiFrpHooksSecretRoute
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
+  '/api/tunnel/frp/config': typeof ApiTunnelFrpConfigRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/devices/': typeof AdminAdminDevicesIndexRoute
@@ -262,8 +276,10 @@ export interface FileRoutesByTo {
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/frp/hooks/$secret': typeof ApiFrpHooksSecretRoute
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
+  '/api/tunnel/frp/config': typeof ApiTunnelFrpConfigRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
   '/admin/config': typeof AdminAdminConfigIndexRoute
   '/admin/devices': typeof AdminAdminDevicesIndexRoute
@@ -297,8 +313,10 @@ export interface FileRoutesById {
   '/admin/_admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/_admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/_admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/frp/hooks/$secret': typeof ApiFrpHooksSecretRoute
   '/api/tunnel/bind/poll': typeof ApiTunnelBindPollRoute
   '/api/tunnel/bind/start': typeof ApiTunnelBindStartRoute
+  '/api/tunnel/frp/config': typeof ApiTunnelFrpConfigRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/_admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/_admin/devices/': typeof AdminAdminDevicesIndexRoute
@@ -332,8 +350,10 @@ export interface FileRouteTypes {
     | '/admin/system/monitor'
     | '/admin/track/query'
     | '/admin/translations/ui'
+    | '/api/frp/hooks/$secret'
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
+    | '/api/tunnel/frp/config'
     | '/admin/admin-roles/'
     | '/admin/config/'
     | '/admin/devices/'
@@ -364,8 +384,10 @@ export interface FileRouteTypes {
     | '/admin/system/monitor'
     | '/admin/track/query'
     | '/admin/translations/ui'
+    | '/api/frp/hooks/$secret'
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
+    | '/api/tunnel/frp/config'
     | '/admin/admin-roles'
     | '/admin/config'
     | '/admin/devices'
@@ -398,8 +420,10 @@ export interface FileRouteTypes {
     | '/admin/_admin/system/monitor'
     | '/admin/_admin/track/query'
     | '/admin/_admin/translations/ui'
+    | '/api/frp/hooks/$secret'
     | '/api/tunnel/bind/poll'
     | '/api/tunnel/bind/start'
+    | '/api/tunnel/frp/config'
     | '/admin/_admin/admin-roles/'
     | '/admin/_admin/config/'
     | '/admin/_admin/devices/'
@@ -423,8 +447,10 @@ export interface RootRouteChildren {
   ApiMetricsRoute: typeof ApiMetricsRoute
   BindIndexRoute: typeof BindIndexRoute
   FileRIdRoute: typeof FileRIdRoute
+  ApiFrpHooksSecretRoute: typeof ApiFrpHooksSecretRoute
   ApiTunnelBindPollRoute: typeof ApiTunnelBindPollRoute
   ApiTunnelBindStartRoute: typeof ApiTunnelBindStartRoute
+  ApiTunnelFrpConfigRoute: typeof ApiTunnelFrpConfigRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -597,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/api/frp/hooks/$secret': {
+      id: '/api/frp/hooks/$secret'
+      path: '/api/frp/hooks/$secret'
+      fullPath: '/api/frp/hooks/$secret'
+      preLoaderRoute: typeof ApiFrpHooksSecretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tunnel/bind/poll': {
       id: '/api/tunnel/bind/poll'
       path: '/api/tunnel/bind/poll'
@@ -609,6 +642,13 @@ declare module '@tanstack/react-router' {
       path: '/api/tunnel/bind/start'
       fullPath: '/api/tunnel/bind/start'
       preLoaderRoute: typeof ApiTunnelBindStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tunnel/frp/config': {
+      id: '/api/tunnel/frp/config'
+      path: '/api/tunnel/frp/config'
+      fullPath: '/api/tunnel/frp/config'
+      preLoaderRoute: typeof ApiTunnelFrpConfigRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/_admin/file-explorer/download/$': {
@@ -730,8 +770,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMetricsRoute: ApiMetricsRoute,
   BindIndexRoute: BindIndexRoute,
   FileRIdRoute: FileRIdRoute,
+  ApiFrpHooksSecretRoute: ApiFrpHooksSecretRoute,
   ApiTunnelBindPollRoute: ApiTunnelBindPollRoute,
   ApiTunnelBindStartRoute: ApiTunnelBindStartRoute,
+  ApiTunnelFrpConfigRoute: ApiTunnelFrpConfigRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

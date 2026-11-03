@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.4.1",
   "scripts": {
     "dev": "pnpm --filter @fsdx/web dev",
+    "dev:seed": "pnpm --filter @fsdx/web dev:seed",
     "dev:mem": "pnpm --filter @fsdx/web dev:mem",
     "start": "pnpm --filter @fsdx/web start",
     "build": "pnpm --filter @fsdx/web build",

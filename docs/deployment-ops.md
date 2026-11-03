@@ -9,13 +9,13 @@
 
 生产部署由独立子仓库 [fsdx-deploy](https://github.com/easyx-dev/fsdx-deploy.git) 承载（主仓库 `deploy/` 子模块）：生产 compose、一键部署/更新、备份/恢复、迁移预检脚本与运维手册。数据库为 SQLite 单文件（默认 `data/data.db`），与应用数据同处一个挂载卷，**不再需要独立的数据库容器**。
 
-- **部署运维手册**（首次部署 / 升级流程 / 回滚 / 定期备份 cron）→ 子仓库 [`deploy/README.md`](../deploy/README.md)
-- 主仓库保留镜像构建（见下文「镜像构建」）与开发环境 compose；生产编排与部署脚本不再在此重复维护
+- **部署编排**（compose / frps 配置 / 证书脚本 / 环境变量模板）→ 独立仓库 [`dsh-plus-relay-deploy`](https://github.com/lvyueyang/dsh-plus-relay-deploy)
+- **本仓库只保留镜像构建**（`Dockerfile` + `.dockerignore` + CI，见下文「镜像构建」）；**生产部署在部署仓库执行**，本仓库不再保留 compose
 
 ### 镜像来源
 
-- GitHub Actions（`.github/workflows/build.yml`）构建推送 `ghcr.io/easyx-dev/fsdx:{latest|commit-sha|tag}`；内网 GitLab CI（`.gitlab-ci.yml`）并存推送内网 registry
-- 生产部署镜像地址见子仓库 `docker-compose.yml`（默认 `ghcr.io/easyx-dev/fsdx:${TAG}`）
+- GitHub Actions（`.github/workflows/build.yml`）构建推送 `ghcr.io/lvyueyang/dsh-plus-relay:{latest|sha-<短哈希>|v* tag}`；内网 GitLab CI（`.gitlab-ci.yml`）并存推送内网 registry
+- 部署侧在 [`dsh-plus-relay-deploy`](https://github.com/lvyueyang/dsh-plus-relay-deploy) 的 `docker-compose.yml` 里用 `RELAY_VERSION` 指定 tag；**一次构建、多 tag 推送**
 
 ---
 
@@ -293,19 +293,52 @@ docker build --build-arg NPM_REGISTRY=https://registry.npmmirror.com -t {项目�
 
 ---
 
-## 开发环境 docker compose
+## 本地运行（不经过 compose）
 
-项目根目录 `docker-compose.yml` 用于本地开发，`build:` 从源码构建，自带默认配置开箱即用：
+本仓库**不再保留 `docker-compose.yml`**（2026-11-03 迁至部署仓库）。本地开发直接跑 Vite：
 
 ```bash
-# 直接启动（使用默认配置）
+pnpm install
+cp app/.env.example app/.env     # 填 DATABASE_URL / JWT_SECRET；要验隧道再补 FRP_*（见下）
+pnpm db:migrate
+pnpm dev                          # http://127.0.0.1:7788
+```
+
+### 要验完整隧道（frpc 真能接入）
+
+四个值必须与部署仓库的 `dev-frps.sh` 默认值一致：
+
+```bash
+# app/.env
+FRP_AUTH_TOKEN=dev-token
+FRP_HOOK_SECRET=dev-hook-secret
+FRP_VHOST_HOST=127.0.0.1
+FRP_VHOST_PORT=8080
+# 开发时 frpc 连的是 frps 的 7443，而不是 relay 的 7788
+FRP_SERVER_ADDR=127.0.0.1
+FRP_SERVER_PORT=7443
+# 对外的 relay 地址（浏览器访问它；下发给插件做 base）
+RELAY_PUBLIC_HOST=127.0.0.1
+RELAY_PUBLIC_PORT=7788
+```
+
+然后起 frps（部署仓库有现成脚本，会自动下载二进制与生成证书）：
+
+```bash
+cd ../dsh-plus-relay-deploy && ./scripts/dev-frps.sh   # 前台运行，Ctrl+C 结束
+```
+
+> **为什么 `FRP_SERVER_*` 要单独配**：`RELAY_PUBLIC_HOST/PORT` 语义是「浏览器访问 relay 的
+> 地址」，而 frpc 要连的是 frps 的接入端口。生产里两者恰好重合（反代把 `/~!frp` 转到
+> frps:7443），开发里不重合——不分开配的话，下发的配置会让 frpc 去连 relay 的 HTTP 端口。
+
+需要容器形态（生产 / 自托管）时用部署仓库：
+
+```bash
+git clone https://github.com/lvyueyang/dsh-plus-relay-deploy.git
+cd dsh-plus-relay-deploy && cp .env.example .env
+./gen-frp-tls.sh ./.volumes/frp-tls "$RELAY_PUBLIC_HOST"
 docker compose up -d
-
-# 查看日志
-docker compose logs -f app
-
-# 如需自定义，创建 .env 覆盖默认值
-cp .env.example .env
 ```
 
 ## 健康检查
@@ -354,7 +387,7 @@ GET /health → 200
 | `app/.env.example` | 环境变量模板 |
 | `Dockerfile` | Docker 多阶段构建 |
 | `.dockerignore` | Docker 构建排除规则 |
-| `docker-compose.yml` | 开发环境 docker compose（build from source） |
+| ~~`docker-compose.yml`~~ | **已迁至 [dsh-plus-relay-deploy](https://github.com/lvyueyang/dsh-plus-relay-deploy)**（2026-11-03） |
 | `.gitlab-ci.yml` | GitLab CI/CD（构建 + 自动部署） |
 
 

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite dev --port 7788 --host 127.0.0.1",
+    "dev:seed": "tsx scripts/dev-seed.ts",
     "dev:mem": "node --max-heap-size=2048 --heapsnapshot-near-heap-limit=3 node_modules/vite/bin/vite.js dev --port 7788 --host 127.0.0.1",
     "start": "node .output/server/index.mjs",
     "build": "vite build",

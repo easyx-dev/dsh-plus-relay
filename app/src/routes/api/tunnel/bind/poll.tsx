@@ -19,6 +19,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pollBind } from "#/services/device/device-bind.server";
 import { logger } from "#/shared-services/logger";
+import { buildBindFrpPayload } from "#/tunnel/frp-bind.server";
 import { apiJson } from "#/utils/api-json";
 import {
 	consumeBindRateLimit,
@@ -58,11 +59,21 @@ export const Route = createFileRoute("/api/tunnel/bind/poll")({
 						"插件领取设备密钥",
 					);
 					// 明文密钥只在此处返回一次；relay 只存哈希。
+					//
+					// 同时下发 frp 接入描述：隧道数据面换成 frp 后，插件需要的不是
+					// 「一个端点」而是「一份 frpc 配置」，且其中代理名/虚拟域名必须与
+					// relay 的钩子策略同源。参数缺失时不阻断绑定——插件仍可用旧隧道，
+					// 但把原因一并回给面板，避免操作员对着残缺配置猜。
+					const frp = buildBindFrpPayload({
+						deviceId: result.deviceId,
+						deviceKey: result.deviceKey,
+					});
 					return apiJson({
 						state: "approved",
 						deviceId: result.deviceId,
 						deviceKey: result.deviceKey,
 						name: result.name,
+						frp,
 					});
 				}
 

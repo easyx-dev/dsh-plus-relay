@@ -18,7 +18,7 @@ import {
 	notDeleted,
 	paginationOffset,
 } from "#/shared-services/query/query-utils.server";
-import { tunnelRegistry } from "#/tunnel/registry";
+import { forgetPresence, isDeviceFresh } from "#/tunnel/frp-hooks.server";
 import type { PaginatedResult, SortOrder } from "#/types/query";
 import type { DeviceStatus } from "./device.server";
 
@@ -42,14 +42,23 @@ export interface DeviceRow extends TunnelDevice {
 	readonly connectedFrom: string | null;
 }
 
-/** 把设备记录与在线状态合并成列表行。 */
+/**
+ * 把设备记录与在线状态合并成列表行。
+ *
+ * 在线判据是**心跳新鲜度**而非「注册表里有连接」：后者在连接僵死时会一直显示
+ * 在线（旧实现的经典问题）。心跳窗口见 {@link isDeviceFresh}。
+ *
+ * @param device - 设备记录。
+ * @returns 附在线的列表行。
+ */
 function withPresence(device: TunnelDevice): DeviceRow {
-	const tunnel = tunnelRegistry().findByDevice(device.id);
+	const online = isDeviceFresh(device.id);
 	return {
 		...device,
-		online: tunnel !== undefined,
-		connectedAt: tunnel?.connectedAt ?? null,
-		connectedFrom: tunnel?.remoteAddress ?? null,
+		online,
+		// 心跳只记「最近一次」，没有独立的建连时刻；在线时用最近心跳近似。
+		connectedAt: online ? (device.lastSeenAt?.getTime() ?? null) : null,
+		connectedFrom: online ? (device.lastSeenIp ?? null) : null,
 	};
 }
 
@@ -134,21 +143,42 @@ export async function getDevicePresenceSummary(): Promise<DevicePresenceSummary>
 		tunnelDevice,
 		notDeleted(tunnelDevice.deletedAt),
 	);
-	return { online: tunnelRegistry().size, total };
+	// 在线数按心跳窗口统计，与列表页的口径保持一致（不能一处用注册表、
+	// 一处用心跳，否则同一屏上的两个数字会互相矛盾）。
+	const devices = await db
+		.select({ id: tunnelDevice.id })
+		.from(tunnelDevice)
+		.where(notDeleted(tunnelDevice.deletedAt));
+	return {
+		online: devices.filter((d) => isDeviceFresh(d.id)).length,
+		total,
+	};
 }
 
 /**
- * 立即断开某个设备的在线隧道。
+ * 立即断开某个设备。
  *
  * 这是**唯一**能即时止损的操作：DSH 自己的 owner cookie 没有吊销机制，
  * 断开隧道就等于切断访问（见插件仓 dsh-plus-plugin/docs/04-风险与运维.md）。
+ *
+ * ## 为什么是「清空在线状态」而不是「踢掉连接」
+ *
+ * 数据面交给 frp 后，relay 手里没有那条连接。查过 frps 的管理 API：
+ * `DELETE /api/proxies` **只清理离线代理**（`status=offline`，见 frp 的
+ * `server/http/controller.go`），没有「按名字断开在线客户端」的端点。
+ *
+ * 因此可行且语义正确的做法是**清空该设备的在线状态**：下次请求立即按离线处理
+ * （503），目标机的 frpc 按心跳超时自行重连。效果是「立即切断访问」，这正是
+ * 止损要的东西。
+ *
+ * 若要真正阻止它重连，应该吊销设备（`status=revoked` 或软删除）——那时
+ * `Login` 钩子会持续拒绝，而不是靠断一条连接。
  *
  * @param deviceId - 设备主键。
  * @returns 是否确实断开了一条在线隧道。
  */
 export function disconnectTunnel(deviceId: string): boolean {
-	return tunnelRegistry().disconnect(
-		deviceId,
-		"disconnected by an administrator",
-	);
+	const wasOnline = isDeviceFresh(deviceId);
+	forgetPresence(deviceId);
+	return wasOnline;
 }

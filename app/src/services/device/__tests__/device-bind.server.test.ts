@@ -99,6 +99,8 @@ function pendingRecord(code: string) {
 		approvedAt: null,
 		claimedAt: null,
 		deviceId: null,
+		// 默认不带安装标识：多数用例验的是「每次都新建」的历史行为。
+		installationId: null,
 		createdAt: new Date(),
 		updatedAt: new Date(),
 	};
@@ -284,5 +286,77 @@ describe("pollBind", () => {
 			state: "gone",
 		});
 		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+});
+/**
+ * 同一份 DSH 安装重绑时应复用原设备。
+ *
+ * 没有这条性质时，每次重绑都会新建一台设备：`/d/<id>/` 地址变了、管理端
+ * 堆出一串同名的幽灵设备。这里钉住三条边界：复用、轮换密钥、不复活 revoked。
+ */
+describe("pollBind 的安装标识复用", () => {
+	const approvedRecord = (installationId: string | null) => ({
+		...pendingRecord("AAAA-BBBB-CCCC-DDDD"),
+		approvedByUserId: "user-1",
+		approvedAt: new Date(),
+		installationId,
+	});
+
+	it("同一 installationId 复用原设备 id，且不新建", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([approvedRecord("inst-1")]) // findFreshBind
+			.mockResolvedValueOnce([{ id: "device-existing" }]); // findReusableDevice
+		mockUpdateReturning.mockResolvedValueOnce([{ id: "bind-1" }]);
+
+		const result = await pollBind("AAAA-BBBB-CCCC-DDDD");
+		expect(result.state).toBe("approved");
+		if (result.state !== "approved") throw new Error("unreachable");
+		expect(result.deviceId).toBe("device-existing");
+		// 关键：没有插入新设备行。
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("复用时轮换密钥并清掉旧的在线痕迹", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([approvedRecord("inst-1")])
+			.mockResolvedValueOnce([{ id: "device-existing" }]);
+		mockUpdateReturning.mockResolvedValueOnce([{ id: "bind-1" }]);
+
+		const result = await pollBind("AAAA-BBBB-CCCC-DDDD");
+		if (result.state !== "approved") throw new Error("unreachable");
+
+		// 找到对设备表的那次 update（对 bind code 的那次没有 keyHash）。
+		const patches = mockDb.update.mock.results
+			.map((r) => r.value.set.mock.calls[0]?.[0])
+			.filter((p) => p !== undefined && p.keyHash !== undefined) as {
+			keyHash: string;
+			lastSeenAt: unknown;
+		}[];
+		expect(patches.length).toBe(1);
+		expect(patches[0]?.keyHash).toBe(hash(result.deviceKey));
+		expect(patches[0]?.lastSeenAt).toBeNull();
+	});
+
+	it("没有 installationId（旧版插件）时仍然新建", async () => {
+		mockSelectRows.mockResolvedValueOnce([approvedRecord(null)]);
+		mockUpdateReturning.mockResolvedValueOnce([{ id: "bind-1" }]);
+
+		const result = await pollBind("AAAA-BBBB-CCCC-DDDD");
+		expect(result.state).toBe("approved");
+		if (result.state !== "approved") throw new Error("unreachable");
+		expect(result.deviceId).toBe("device-new");
+		expect(mockDb.insert).toHaveBeenCalled();
+	});
+
+	it("无可复用设备（如原设备已吊销）时新建，不复活吊销态", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([approvedRecord("inst-1")])
+			.mockResolvedValueOnce([]); // 复用查询无结果
+		mockUpdateReturning.mockResolvedValueOnce([{ id: "bind-1" }]);
+
+		const result = await pollBind("AAAA-BBBB-CCCC-DDDD");
+		expect(result.state).toBe("approved");
+		// 新建而不是复用——吊销语义不被重绑悄悄抹掉。
+		expect(mockDb.insert).toHaveBeenCalled();
 	});
 });

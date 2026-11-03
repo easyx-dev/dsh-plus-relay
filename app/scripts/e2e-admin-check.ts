@@ -28,12 +28,19 @@ import {
 	getDeviceList,
 	getDevicePresenceSummary,
 } from "../src/services/device/device-admin.server.ts";
-import { tunnelRegistry } from "../src/tunnel/registry.ts";
-import { TunnelSession } from "../src/tunnel/session.ts";
+import {
+	forgetPresence,
+	isDeviceFresh,
+	rememberPresence,
+} from "../src/tunnel/frp-hooks.server.ts";
 
-/** 注册表是否报告该设备在线（脚本内联，服务层不再单独提供该查询）。 */
-const isDeviceOnline = (id: string): boolean =>
-	tunnelRegistry().findByDevice(id) !== undefined;
+/**
+ * 该设备是否在线。
+ *
+ * 数据面交给 frp 后，在线的唯一判据是**心跳新鲜度**：relay 不再持有连接对象，
+ * 因此也没有「注册表」可查。
+ */
+const isDeviceOnline = (id: string): boolean => isDeviceFresh(id);
 
 const deviceId = process.env.E2E_DEVICE_ID;
 const deviceKey = process.env.E2E_DEVICE_KEY;
@@ -51,25 +58,9 @@ const check = (ok: boolean, label: string, detail = ""): void => {
 	}
 };
 
-/** 造一条假隧道，只为让注册表/断开逻辑有对象可操作。 */
-function fakeTunnel(id: string) {
-	const closed: string[] = [];
-	const peer = {
-		send: () => {},
-		close: (_code?: number, reason?: string) => {
-			closed.push(reason ?? "");
-		},
-	};
-	const session = new TunnelSession(peer);
-	const result = tunnelRegistry().attach({
-		deviceId: id,
-		deviceName: "probe",
-		peer,
-		session,
-		connectedAt: Date.now(),
-		remoteAddress: "127.0.0.1",
-	});
-	return { closed, result, session };
+/** 造一次心跳，让在线/断开逻辑有对象可操作。 */
+function fakeHeartbeat(id: string): void {
+	rememberPresence(id, "127.0.0.1");
 }
 
 console.log("step2b: 设备密钥校验");
@@ -111,18 +102,12 @@ console.log("step2b: 切换设备状态");
 
 console.log("step2b: 立即断开");
 {
-	const { closed, result } = fakeTunnel(deviceId);
-	check(result.kind === "attached", "假隧道已登记", result.kind);
-	check(isDeviceOnline(deviceId), "注册表报告该设备在线");
+	fakeHeartbeat(deviceId);
+	check(isDeviceOnline(deviceId), "心跳后判定为在线");
 
 	const disconnected = disconnectTunnel(deviceId);
 	check(disconnected, "disconnect 返回 true（确实断开了）");
-	check(!isDeviceOnline(deviceId), "断开后注册表报告离线");
-	check(
-		closed.length === 1,
-		"隧道对端收到 close（不是只改数据库）",
-		`${String(closed.length)} 次`,
-	);
+	check(!isDeviceOnline(deviceId), "断开后判定为离线");
 }
 
 console.log("step2b: 在线概览");
@@ -137,8 +122,8 @@ console.log("step2b: 在线概览");
 
 console.log("step2b: 吊销");
 {
-	// 先登记一条隧道，验证吊销会连带断开
-	const { closed } = fakeTunnel(deviceId);
+	// 先造心跳，验证吊销会连带清掉在线状态
+	fakeHeartbeat(deviceId);
 	check(isDeviceOnline(deviceId), "吊销前设备在线");
 
 	const removed = await deleteDevice(deviceId);
@@ -146,7 +131,7 @@ console.log("step2b: 吊销");
 
 	// 服务层的吊销不负责断开（那在 Server Function 里组合），此处断开以验证链路
 	disconnectTunnel(deviceId);
-	check(closed.length === 1, "吊销流程中隧道被断开");
+	check(!isDeviceOnline(deviceId), "吊销流程中在线状态被清除");
 
 	const revoked = await verifyDeviceKey(deviceKey);
 	check(revoked === undefined, "吊销后密钥不再可用");
@@ -188,7 +173,7 @@ console.log("step2b: 权限闸门（静态断言）");
 	check(permSource.includes('"device:manage"'), "device:manage 权限码已注册");
 }
 
-tunnelRegistry().clear();
+forgetPresence(deviceId);
 
 if (failures.length === 0) {
 	console.log("step2b: PASS");

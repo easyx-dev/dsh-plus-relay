@@ -1,6 +1,10 @@
 # 构建推送：main 分支 / v* tag 触发，构建镜像并推送 GitHub Container Registry
-# 镜像地址：ghcr.io/easyx-dev/fsdx:{latest|commit-sha|tag}
-# 与 .gitlab-ci.yml（内网 registry）并存，各自独立推送
+#
+# 镜像：ghcr.io/<owner>/dsh-plus-relay
+#   - main 分支 → :latest 与 :sha-<短哈希>
+#   - v* tag    → 另加 :<tag>（部署仓库的 RELAY_VERSION 用它）
+#
+# 部署侧（dsh-plus-relay-deploy）只认 tag，见该仓库的 .env.example。
 name: build
 
 on:
@@ -19,6 +23,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 一次构建、多 tag 推送：逐个 tag 重复 docker build 会把构建时间乘以 tag 数。
+      - name: 计算镜像 tag
+        id: tags
+        run: |
+          IMAGE="ghcr.io/${{ github.repository }}"
+          TAGS="${IMAGE}:latest ${IMAGE}:sha-${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF_NAME" =~ ^v ]]; then
+            TAGS="${TAGS} ${IMAGE}:${GITHUB_REF_NAME}"
+          fi
+          echo "list=${TAGS}" >> "$GITHUB_OUTPUT"
+          echo "将推送：" && tr ' ' '\n' <<< "$TAGS"
+
+      - name: 构建镜像
+        run: |
+          docker build \
+            --build-arg NPM_REGISTRY=https://registry.npmmirror.com \
+            -t "${{ steps.tags.outputs.list }}" \
+            .
+
       - name: 登录 GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -26,16 +49,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 构建并推送镜像
+      - name: 推送镜像
         run: |
-          IMAGE="ghcr.io/${{ github.repository }}"
-          DESTINATIONS="${IMAGE}:latest"
-          DESTINATIONS="${DESTINATIONS} ${IMAGE}:${GITHUB_SHA::7}"
-          if [[ "$GITHUB_REF_NAME" =~ ^v ]]; then
-            DESTINATIONS="${DESTINATIONS} ${IMAGE}:${GITHUB_REF_NAME}"
-          fi
-          for tag in $DESTINATIONS; do
-            echo "构建并推送 ${tag}"
-            docker build --build-arg NPM_REGISTRY=https://registry.npmmirror.com -t "$tag" .
+          for tag in ${{ steps.tags.outputs.list }}; do
+            echo "推送 ${tag}"
             docker push "$tag"
           done

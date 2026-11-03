@@ -10,6 +10,7 @@ import {
 } from "#/services/system-metric/system-metric.server";
 import { logger } from "#/shared-services/logger";
 import { registerTask } from "#/shared-services/scheduler";
+import { flushFrpPresence } from "#/tunnel/frp-hooks.server";
 
 /** 系统监控采样保留天数 */
 const SYSTEM_METRIC_RETENTION_DAYS = 7;
@@ -22,6 +23,19 @@ export function registerAllTasks(): void {
 		runOnInit: true,
 		handler: async () => {
 			await sampleSystemMetric();
+		},
+	});
+
+	// 每 30 秒把 frp 心跳批量落库：钩子本身只写内存（每设备 10s 一次心跳），
+	// 直接在钩子里写库会把「在线」变成高频写路径。
+	registerTask({
+		name: "隧道心跳落库",
+		cronExpression: "*/30 * * * * *",
+		handler: async () => {
+			const written = await flushFrpPresence();
+			if (written > 0) {
+				logger.debug({ written }, "已落库隧道心跳");
+			}
 		},
 	});
 

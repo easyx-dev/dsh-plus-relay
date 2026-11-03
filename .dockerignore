@@ -14,7 +14,20 @@ dist
 dist-ssr
 __unconfig*
 
-.env.local
+# 环境变量与密钥绝不能进镜像层：.gitignore 只挡提交，本地文件仍会被 COPY 进来
+.env
+.env.*
+!.env.example
+*.key
+*.crt
+*.pem
+*.srl
+
+# 运行时数据与卷挂载点
+.volumes
+*.db
+*.db-shm
+*.db-wal
 
 *.md
 !README.md
@@ -25,7 +38,6 @@ coverage
 
 .github
 .gitlab-ci.yml
-docker-compose.yml
 Dockerfile
 .dockerignore
 

@@ -18,7 +18,7 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "#/db/index";
 import {
 	type NewTunnelDevice,
@@ -96,6 +96,8 @@ export async function startBind(input: {
 	readonly deviceName: string;
 	readonly platform?: string;
 	readonly dshVersion?: string;
+	/** 插件上报的安装标识；重绑时据此复用原设备，保持 /d/<id>/ 地址稳定。 */
+	readonly installationId?: string;
 	readonly ttlMinutes?: number;
 }): Promise<StartedBind> {
 	const name =
@@ -110,6 +112,7 @@ export async function startBind(input: {
 		requestedName: name.slice(0, 100),
 		platform: input.platform?.slice(0, 50) ?? null,
 		dshVersion: input.dshVersion?.slice(0, 50) ?? null,
+		installationId: input.installationId?.slice(0, 100) ?? null,
 		expiresAt,
 	});
 
@@ -257,30 +260,68 @@ export async function pollBind(code: string): Promise<PollBindResult> {
 	}
 
 	const deviceKey = randomToken(DEVICE_KEY_BYTES);
-	const values: NewTunnelDevice = {
-		name: record.requestedName,
-		keyHash: hashSecret(deviceKey),
-		keyFingerprint: fingerprint(deviceKey),
-		platform: record.platform,
-		dshVersion: record.dshVersion,
-		status: "active",
-	};
+	const keyHash = hashSecret(deviceKey);
+	const keyFingerprint = fingerprint(deviceKey);
 
-	const [device] = await db
-		.insert(tunnelDevice)
-		.values(values)
-		.returning({ id: tunnelDevice.id });
+	// 复用已有设备：同一份 DSH 安装（installationId 相同）重绑时，
+	// **保留原设备行与主键**，只轮换密钥。这样 `/d/<id>/` 地址在重绑后
+	// 依然可用，也不会在管理端堆出一串同名的幽灵设备。
+	//
+	// installationId 为空（旧版插件）时退回「每次都新建」的历史行为。
+	const existing =
+		record.installationId === null
+			? undefined
+			: await findReusableDevice(record.installationId);
 
-	if (device === undefined) throw new Error("设备创建失败");
+	let deviceId: string;
+	if (existing === undefined) {
+		const values: NewTunnelDevice = {
+			name: record.requestedName,
+			keyHash,
+			keyFingerprint,
+			platform: record.platform,
+			dshVersion: record.dshVersion,
+			installationId: record.installationId,
+			status: "active",
+		};
+		const [created] = await db
+			.insert(tunnelDevice)
+			.values(values)
+			.returning({ id: tunnelDevice.id });
+		if (created === undefined) throw new Error("设备创建失败");
+		deviceId = created.id;
+	} else {
+		// 轮换密钥并刷新展示信息；主键与创建时间保持不变。
+		await db
+			.update(tunnelDevice)
+			.set({
+				name: record.requestedName,
+				keyHash,
+				keyFingerprint,
+				platform: record.platform,
+				dshVersion: record.dshVersion,
+				status: "active",
+				// 重绑等于更换密钥：清掉旧的在线痕迹，避免沿用上一轮的判定。
+				lastSeenAt: null,
+				lastSeenIp: null,
+				updatedAt: new Date(),
+			})
+			.where(eq(tunnelDevice.id, existing.id));
+		deviceId = existing.id;
+		logger.info(
+			{ deviceId, installationId: record.installationId },
+			"复用既有设备（同一安装标识重绑），已轮换密钥",
+		);
+	}
 
 	await db
 		.update(tunnelBindCode)
-		.set({ deviceId: device.id })
+		.set({ deviceId })
 		.where(eq(tunnelBindCode.id, record.id));
 
 	logger.info(
 		{
-			deviceId: device.id,
+			deviceId,
 			userId: record.approvedByUserId,
 			name: record.requestedName,
 		},
@@ -289,12 +330,42 @@ export async function pollBind(code: string): Promise<PollBindResult> {
 
 	return {
 		state: "approved",
-		deviceId: device.id,
+		deviceId,
 		deviceKey,
 		name: record.requestedName,
 	};
 }
 
+/**
+ * 找出同一份安装对应的、可被复用的设备行。
+ *
+ * 复用条件：
+ * - `installation_id` 相同；
+ * - 未被软删除；
+ * - 状态是 `active` 或 `disabled`——**不复活 `revoked`**。
+ *
+ * 最后一条是刻意保留的安全边界：吊销是管理员明确的「这台机器不许再接入」，
+ * 重绑不应该把它悄悄变回可用。要恢复必须由管理员显式启用。
+ *
+ * @param installationId - 插件上报的安装标识。
+ * @returns 设备行（仅 id/status），或 undefined。
+ */
+async function findReusableDevice(
+	installationId: string,
+): Promise<{ readonly id: string } | undefined> {
+	const [row] = await db
+		.select({ id: tunnelDevice.id })
+		.from(tunnelDevice)
+		.where(
+			and(
+				eq(tunnelDevice.installationId, installationId),
+				isNull(tunnelDevice.deletedAt),
+				inArray(tunnelDevice.status, ["active", "disabled"]),
+			),
+		)
+		.limit(1);
+	return row;
+}
 /**
  * 取一个仍然可用的设备码记录。
  *

@@ -23,6 +23,8 @@ interface StartBody {
 	readonly deviceName?: unknown;
 	readonly platform?: unknown;
 	readonly dshVersion?: unknown;
+	/** 插件的安装标识；用于让同机重绑复用原设备（见 startBind）。 */
+	readonly installationId?: unknown;
 }
 
 export const Route = createFileRoute("/api/tunnel/bind/start")({
@@ -51,6 +53,9 @@ export const Route = createFileRoute("/api/tunnel/bind/start")({
 						: {}),
 					...(typeof body.dshVersion === "string"
 						? { dshVersion: body.dshVersion }
+						: {}),
+					...(typeof body.installationId === "string"
+						? { installationId: body.installationId }
 						: {}),
 				});
 
