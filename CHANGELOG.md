@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [v3.0.0] - 2026-12-05
+
 ### Refactor
 
 - **命名收敛：设备与公开页不再借用 `tunnel` / `client` 词汇**：
