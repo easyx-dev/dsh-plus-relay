@@ -9,13 +9,13 @@
 
 生产部署由独立子仓库 [fsdx-deploy](https://github.com/easyx-dev/fsdx-deploy.git) 承载（主仓库 `deploy/` 子模块）：生产 compose、一键部署/更新、备份/恢复、迁移预检脚本与运维手册。数据库为 SQLite 单文件（默认 `data/data.db`），与应用数据同处一个挂载卷，**不再需要独立的数据库容器**。
 
-- **部署编排**（compose / frps 配置 / 证书脚本 / 环境变量模板）→ 独立仓库 [`dsh-plus-relay-deploy`](https://github.com/lvyueyang/dsh-plus-relay-deploy)
+- **部署编排**（compose / frps 配置 / 证书脚本 / 环境变量模板）→ 独立仓库 [`dsh-plus-relay-deploy`](https://github.com/easyx-dev/dsh-plus-relay-deploy)
 - **本仓库只保留镜像构建**（`Dockerfile` + `.dockerignore` + CI，见下文「镜像构建」）；**生产部署在部署仓库执行**，本仓库不再保留 compose
 
 ### 镜像来源
 
-- GitHub Actions（`.github/workflows/build.yml`）构建推送 `ghcr.io/lvyueyang/dsh-plus-relay:{latest|sha-<短哈希>|v* tag}`；内网 GitLab CI（`.gitlab-ci.yml`）并存推送内网 registry
-- 部署侧在 [`dsh-plus-relay-deploy`](https://github.com/lvyueyang/dsh-plus-relay-deploy) 的 `docker-compose.yml` 里用 `RELAY_VERSION` 指定 tag；**一次构建、多 tag 推送**
+- GitHub Actions（`.github/workflows/build.yml`）构建推送 `ghcr.io/easyx-dev/dsh-plus-relay:{latest|sha-<短哈希>|v* tag}`；内网 GitLab CI（`.gitlab-ci.yml`）并存推送内网 registry
+- 部署侧在 [`dsh-plus-relay-deploy`](https://github.com/easyx-dev/dsh-plus-relay-deploy) 的 `docker-compose.yml` 里用 `RELAY_VERSION` 指定 tag；**一次构建、多 tag 推送**
 
 ---
 
@@ -335,7 +335,7 @@ cd ../dsh-plus-relay-deploy && ./scripts/dev-frps.sh   # 前台运行，Ctrl+C �
 需要容器形态（生产 / 自托管）时用部署仓库：
 
 ```bash
-git clone https://github.com/lvyueyang/dsh-plus-relay-deploy.git
+git clone https://github.com/easyx-dev/dsh-plus-relay-deploy.git
 cd dsh-plus-relay-deploy && cp .env.example .env
 ./gen-frp-tls.sh ./.volumes/frp-tls "$RELAY_PUBLIC_HOST"
 docker compose up -d
@@ -387,7 +387,7 @@ GET /health → 200
 | `app/.env.example` | 环境变量模板 |
 | `Dockerfile` | Docker 多阶段构建 |
 | `.dockerignore` | Docker 构建排除规则 |
-| ~~`docker-compose.yml`~~ | **已迁至 [dsh-plus-relay-deploy](https://github.com/lvyueyang/dsh-plus-relay-deploy)**（2026-11-03） |
+| ~~`docker-compose.yml`~~ | **已迁至 [dsh-plus-relay-deploy](https://github.com/easyx-dev/dsh-plus-relay-deploy)**（2026-11-03） |
 | `.gitlab-ci.yml` | GitLab CI/CD（构建 + 自动部署） |
 
 
