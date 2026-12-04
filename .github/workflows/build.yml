@@ -1,16 +1,18 @@
-# 构建推送：main 分支 / v* tag 触发，构建镜像并推送 GitHub Container Registry
+# 构建推送：只在打 tag（v*）时触发，构建镜像并推送 GitHub Container Registry
 #
-# 镜像：ghcr.io/<owner>/dsh-plus-relay
-#   - main 分支 → :latest 与 :sha-<短哈希>
-#   - v* tag    → 另加 :<tag>（部署仓库的 RELAY_VERSION 用它）
+# 镜像：ghcr.io/easyx-dev/dsh-plus-relay
+#   - v* tag → :latest、:sha-<短哈希>、:<tag>
+#     :latest 随最新发布 tag 前移，部署仓库一律用 RELAY_VERSION=<tag> 固定版本。
 #
-# 部署侧（dsh-plus-relay-deploy）只认 tag，见该仓库的 .env.example。
+# 为什么 tag-only：部署侧只认 tag（见 dsh-plus-relay-deploy 的 .env.example），
+# 推送 main 就发 :latest 会让镜像与「哪个版本在跑」脱钩——同一个 :latest 在不同
+# 时间指向不同代码，回滚也无从下手。需要临时验证时用「Run workflow」手跑。
 name: build
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -28,18 +30,25 @@ jobs:
         id: tags
         run: |
           IMAGE="ghcr.io/${{ github.repository }}"
-          TAGS="${IMAGE}:latest ${IMAGE}:sha-${GITHUB_SHA::7}"
-          if [[ "$GITHUB_REF_NAME" =~ ^v ]]; then
-            TAGS="${TAGS} ${IMAGE}:${GITHUB_REF_NAME}"
+          TAGS="${IMAGE}:sha-${GITHUB_SHA::7}"
+          # 手动运行（workflow_dispatch）没有 v* tag，此时只推 sha 标签，
+          # 不挪动 :latest——避免一次手动构建覆盖正式发布指针。
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == v* ]]; then
+            TAGS="${IMAGE}:latest ${TAGS} ${IMAGE}:${GITHUB_REF_NAME}"
           fi
           echo "list=${TAGS}" >> "$GITHUB_OUTPUT"
           echo "将推送：" && tr ' ' '\n' <<< "$TAGS"
 
+      # 一次构建多标签：docker build 的 -t 一次只吃一个值，把空格串整段传给 -t
+      # 会让后面的标签被当成额外的构建上下文（"multiple context paths"）。所以
+      # 逐个展开成 -t 参数，构建一次、打齐全部标签。
       - name: 构建镜像
         run: |
+          tags=()
+          for tag in ${{ steps.tags.outputs.list }}; do tags+=(-t "${tag}"); done
           docker build \
             --build-arg NPM_REGISTRY=https://registry.npmmirror.com \
-            -t "${{ steps.tags.outputs.list }}" \
+            "${tags[@]}" \
             .
 
       - name: 登录 GitHub Container Registry
@@ -53,5 +62,5 @@ jobs:
         run: |
           for tag in ${{ steps.tags.outputs.list }}; do
             echo "推送 ${tag}"
-            docker push "$tag"
+            docker push "${tag}"
           done
