@@ -14,7 +14,7 @@
 
 ### 镜像来源
 
-- GitHub Actions（`.github/workflows/build.yml`）**只在打 `v*` tag 时触发**，构建推送 `ghcr.io/easyx-dev/dsh-plus-relay:{latest|sha-<短哈希>|v* tag}`；手动运行（Run workflow）只推 `sha-<短哈希>`，不动 `latest`。内网 GitLab CI（`.gitlab-ci.yml`）规则未改（main 与 tag 都跑）
+- GitHub Actions（`.github/workflows/build.yml`）**只在打 `v*` tag 时触发**，构建推送 `ghcr.io/easyx-dev/dsh-plus-relay:{latest|sha-<短哈希>|v* tag}`；前置一步校验 tag 去掉 `v` 等于 `app/package.json` 的 `version`（镜像里的 `/health` 版本号在构建期注入，不一致会把排障引向错误版本）。手动运行（Run workflow）只推 `sha-<短哈希>`，不动 `latest`。内网 GitLab CI（`.gitlab-ci.yml`）规则未改（main 与 tag 都跑）
 - 部署侧在 [`dsh-plus-relay-deploy`](https://github.com/easyx-dev/dsh-plus-relay-deploy) 的 `docker-compose.yml` 里用 `RELAY_VERSION` 指定 tag；**一次构建、多 tag 推送**（`-t` 逐标签展开，不是把空格串塞给一个 `-t`）
 
 ---

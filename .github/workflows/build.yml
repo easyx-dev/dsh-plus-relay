@@ -25,6 +25,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # tag 与 app/package.json 不一致会让镜像里的 /health 报错版本号（__APP_VERSION__
+      # 在构建期注入），部署侧据此排障就会看错版本。几秒钟失败，别等镜像推上去。
+      - name: 校验 tag 与 app 版本
+        if: github.ref_type == 'tag'
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./app/package.json').version")"
+          echo "tag=${GITHUB_REF_NAME} app=${PKG_VERSION}"
+          if [[ "$TAG_VERSION" != "$PKG_VERSION" ]]; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 app/package.json 的 ${PKG_VERSION} 不一致"
+            exit 1
+          fi
+
       # 一次构建、多 tag 推送：逐个 tag 重复 docker build 会把构建时间乘以 tag 数。
       - name: 计算镜像 tag
         id: tags
